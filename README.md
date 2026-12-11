@@ -22,3 +22,4 @@ java demos/ShadowingDemo.java
 - `Main` demos: product list, rejected input, integer vs double division, pass-by-value
 - `InventoryReport`: total inventory value and total VAT (each line rounded `HALF_UP`)
 - `Product.toSummary()` returns the `ProductSummary` record
+- Compare amounts with `compareTo`: `equals` also checks scale, so `37501.50` is not equal to `37501.5`
