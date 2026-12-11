@@ -39,7 +39,7 @@ public class Main {
         System.out.println("Product price after increase: " + sample.getUnitPrice().toPlainString());
 
         var exactSum = new BigDecimal("0.1").add(new BigDecimal("0.2"));
-        System.out.println("0.1 + 0.2: double " + (0.1 + 0.2) + " vs BigDecimal " + exactSum);
+        System.out.println("0.1 + 0.2: double " + (0.1 + 0.2) + " vs BigDecimal " + exactSum.toPlainString());
 
         var rice = new Product("F02", "Rice bag", 3, new BigDecimal("12500.50"));
         Product[] items = {milk, bowl, kettle, rice};
