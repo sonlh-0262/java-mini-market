@@ -20,3 +20,6 @@ java demos/ShadowingDemo.java
 - `Product`: canonical code (`^[FCE][0-9]{2}$`), name, quantity >= 0, unit price > 0 (`BigDecimal`)
 - `restock(amount)` and `restock(amount, newUnitPrice)` reject invalid input without changing data
 - `Main` demos: product list, rejected input, integer vs double division, pass-by-value
+- `InventoryReport`: total inventory value and total VAT (each line rounded `HALF_UP`)
+- `Product.toSummary()` returns the `ProductSummary` record
+- Compare amounts with `compareTo`: `equals` also checks scale, so `37501.50` is not equal to `37501.5`

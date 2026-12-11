@@ -1,6 +1,7 @@
 package com.minimarket.model;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public class Product {
     private static int createdCount;
@@ -71,6 +72,14 @@ public class Product {
 
     public BigDecimal inventoryValue() {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
+    }
+
+    public BigDecimal vatAmount(BigDecimal rate) {
+        return inventoryValue().multiply(rate).setScale(0, RoundingMode.HALF_UP);
+    }
+
+    public ProductSummary toSummary() {
+        return new ProductSummary(code, name, inventoryValue());
     }
 
     @Override

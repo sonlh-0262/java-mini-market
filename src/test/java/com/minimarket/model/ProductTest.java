@@ -81,6 +81,24 @@ class ProductTest {
         assertAmount("32000", milk.getUnitPrice());
     }
 
+    @Test
+    void vatAmountRoundsHalfUpPerLine() {
+        BigDecimal rate = new BigDecimal("0.05");
+
+        assertAmount("1875", new Product("F02", "Rice bag", 3, new BigDecimal("12500.50")).vatAmount(rate));
+        assertAmount("1", new Product("F03", "Candy", 1, new BigDecimal("10")).vatAmount(rate));
+        assertAmount("32000", milk().vatAmount(rate));
+    }
+
+    @Test
+    void toSummaryCopiesCodeNameAndValue() {
+        ProductSummary summary = milk().toSummary();
+
+        assertEquals("F01", summary.code());
+        assertEquals("Fresh milk", summary.name());
+        assertAmount("640000", summary.value());
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {-5, 0})
     void restockRejectsNonPositiveAmount(int amount) {
