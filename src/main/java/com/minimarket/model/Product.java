@@ -57,14 +57,14 @@ public class Product {
 
     public void restock(int amount, BigDecimal newUnitPrice) {
         if (amount <= 0) {
-            throw new IllegalArgumentException("Restock amount must be > 0: " + amount);
+            throw new IllegalArgumentException("Số lượng nhập thêm phải > 0: " + amount);
         }
         BigDecimal price = requirePrice(newUnitPrice);
         int newQuantity;
         try {
             newQuantity = Math.addExact(quantity, amount);
         } catch (ArithmeticException e) {
-            throw new IllegalArgumentException("Quantity overflow when restocking " + amount, e);
+            throw new IllegalArgumentException("Tồn kho vượt giới hạn khi nhập thêm " + amount, e);
         }
         this.quantity = newQuantity;
         this.unitPrice = price;
@@ -101,21 +101,21 @@ public class Product {
 
     private static String requireName(String name) {
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Product name is required");
+            throw new IllegalArgumentException("Tên hàng không được để trống");
         }
         return name.strip();
     }
 
     private static int requireQuantity(int quantity) {
         if (quantity < 0) {
-            throw new IllegalArgumentException("Quantity must be >= 0: " + quantity);
+            throw new IllegalArgumentException("Số lượng phải >= 0: " + quantity);
         }
         return quantity;
     }
 
     private static BigDecimal requirePrice(BigDecimal price) {
         if (price == null || price.signum() <= 0) {
-            throw new IllegalArgumentException("Unit price must be > 0: " + price);
+            throw new IllegalArgumentException("Đơn giá phải > 0: " + (price == null ? null : price.toPlainString()));
         }
         return price;
     }
