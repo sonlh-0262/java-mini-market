@@ -6,7 +6,9 @@ import com.minimarket.model.ProductType;
 import com.minimarket.repository.ProductStore;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.ProductRules;
+import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -22,6 +24,7 @@ public class MarketApp {
 
     private final ProductStore store = new ProductStore();
     private final Scanner sc = new Scanner(System.in);
+    private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
     public MarketApp() {
         store.add(Product.food("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000"),
@@ -57,6 +60,7 @@ public class MarketApp {
                 5. Báo cáo VAT
                 6. Đánh giá mức bán
                 7. Tìm theo tên
+                8. Báo cáo hạn dùng và lưu kho
                 0. Thoát""");
     }
 
@@ -83,6 +87,9 @@ public class MarketApp {
             case 7:
                 findByName();
                 break;
+            case 8:
+                printStockReport();
+                break;
             case 0:
                 System.out.println("Tạm biệt!");
                 break;
@@ -104,10 +111,6 @@ public class MarketApp {
     }
 
     private void addProduct() {
-        if (store.isFull()) {
-            System.out.println("Kho đã đầy, không thể thêm hàng");
-            return;
-        }
         String rawCode = readLine("Mã hàng: ");
         String code = ProductCodes.normalize(rawCode);
         if (store.indexOf(code) >= 0) {
@@ -120,7 +123,7 @@ public class MarketApp {
         if (store.add(createProduct(code, name, quantity, unitPrice))) {
             System.out.println("Đã thêm " + code);
         } else {
-            System.out.println("Không thể thêm " + code);
+            System.out.println("Mã đã tồn tại: " + code);
         }
     }
 
@@ -221,8 +224,15 @@ public class MarketApp {
         }
     }
 
+    private void printStockReport() {
+        System.out.println(stockReport.title());
+        for (String line : stockReport.lines(store.toArray())) {
+            System.out.println(line);
+        }
+    }
+
     private LocalDate today() {
-        return LocalDate.now();
+        return stockReport.today();
     }
 
     private String readLine(String prompt) {

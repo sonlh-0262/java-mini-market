@@ -61,16 +61,101 @@ class ProductStoreTest {
     }
 
     @Test
-    void rejectsWhenFull() {
-        ProductStore full = new ProductStore();
-        for (int i = 0; i < ProductStore.CAPACITY; i++) {
-            full.add(new Product(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1, new BigDecimal("1000")));
+    void growsByDoublingWhenFull() {
+        ProductStore growing = new ProductStore();
+        assertEquals(ProductStore.INITIAL_CAPACITY, growing.capacity());
+
+        for (int i = 1; i <= 10; i++) {
+            assertTrue(growing.add(new Product(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1,
+                    new BigDecimal("1000"))));
         }
 
-        assertTrue(full.isFull());
-        assertFalse(full.add(new Product("C01", "Bát sứ", 1, new BigDecimal("45000"))));
-        assertEquals(ProductStore.CAPACITY, full.size());
-        assertNull(full.findByCode("C01"));
+        assertEquals(10, growing.size());
+        assertEquals(16, growing.capacity());
+        assertEquals("F01", growing.toArray()[0].getCode());
+        assertEquals("F10", growing.toArray()[9].getCode());
+    }
+
+    @Test
+    void duplicateDoesNotGrowStore() {
+        ProductStore fresh = new ProductStore();
+        for (int i = 1; i <= ProductStore.INITIAL_CAPACITY; i++) {
+            fresh.add(new Product(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1, new BigDecimal("1000")));
+        }
+
+        assertFalse(fresh.add(new Product("f01", "Trùng", 1, new BigDecimal("1000"))));
+        assertEquals(ProductStore.INITIAL_CAPACITY, fresh.size());
+        assertEquals(ProductStore.INITIAL_CAPACITY, fresh.capacity());
+    }
+
+    @Test
+    void removesMiddleAndKeepsOrderWithoutNull() {
+        assertTrue(store.remove(" c01 "));
+
+        assertCodes(store.toArray(), "F01", "E01");
+        assertNull(store.findByCode("C01"));
+    }
+
+    @Test
+    void removesFirstAndLast() {
+        assertTrue(store.remove("F01"));
+        assertCodes(store.toArray(), "C01", "E01");
+
+        assertTrue(store.remove("E01"));
+        assertCodes(store.toArray(), "C01");
+    }
+
+    @Test
+    void removeThenAddReusesFreedSlot() {
+        store.remove("C01");
+
+        assertTrue(store.add(new Product("C01", "Bát mới", 1, new BigDecimal("1000"))));
+        assertCodes(store.toArray(), "F01", "E01", "C01");
+    }
+
+    @Test
+    void removeMissingCodeKeepsStore() {
+        assertFalse(store.remove("F99"));
+
+        assertCodes(store.toArray(), "F01", "C01", "E01");
+    }
+
+    @Test
+    void removeInvalidCodeThrowsAndKeepsStore() {
+        assertThrows(IllegalArgumentException.class, () -> store.remove("X1"));
+
+        assertCodes(store.toArray(), "F01", "C01", "E01");
+    }
+
+    @Test
+    void tenProductsRemoveMiddleThenSortByCode() {
+        ProductStore fresh = new ProductStore();
+        String[] codes = {"F03", "E02", "C02", "F01", "E01", "C03", "F02", "C01", "E03", "F04"};
+        for (String code : codes) {
+            assertTrue(fresh.add(new Product(code, "Hàng " + code, 1, new BigDecimal("1000"))));
+        }
+
+        assertTrue(fresh.remove("C03"));
+        assertCodes(fresh.toArray(), "F03", "E02", "C02", "F01", "E01", "F02", "C01", "E03", "F04");
+
+        fresh.sortByCode();
+        assertCodes(fresh.toArray(), "C01", "C02", "E01", "E02", "E03", "F01", "F02", "F03", "F04");
+    }
+
+    @Test
+    void sortByCodeOnEmptyStoreDoesNothing() {
+        ProductStore empty = new ProductStore();
+
+        empty.sortByCode();
+
+        assertEquals(0, empty.toArray().length);
+    }
+
+    private static void assertCodes(Product[] items, String... expected) {
+        assertEquals(expected.length, items.length);
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], items[i].getCode());
+        }
     }
 
     @Test

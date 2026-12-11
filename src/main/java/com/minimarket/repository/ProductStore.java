@@ -3,23 +3,41 @@ package com.minimarket.repository;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Locale;
 
 public class ProductStore {
-    public static final int CAPACITY = 100;
+    public static final int INITIAL_CAPACITY = 4;
 
-    private final Product[] items = new Product[CAPACITY];
+    private Product[] items = new Product[INITIAL_CAPACITY];
     private int count;
 
     public boolean add(Product product) {
         if (product == null) {
             throw new IllegalArgumentException("Hàng thêm vào không được null");
         }
-        if (isFull() || indexOf(product.getCode()) >= 0) {
+        if (indexOf(product.getCode()) >= 0) {
             return false;
+        }
+        if (count == items.length) {
+            items = Arrays.copyOf(items, items.length * 2);
         }
         items[count++] = product;
         return true;
+    }
+
+    public boolean remove(String rawCode) {
+        int index = indexOf(rawCode);
+        if (index < 0) {
+            return false;
+        }
+        System.arraycopy(items, index + 1, items, index, count - index - 1);
+        items[--count] = null;
+        return true;
+    }
+
+    public void sortByCode() {
+        Arrays.sort(items, 0, count, Comparator.comparing(Product::getCode));
     }
 
     public int indexOf(String rawCode) {
@@ -49,12 +67,12 @@ public class ProductStore {
         return Arrays.copyOf(matches, found);
     }
 
-    public boolean isFull() {
-        return count == CAPACITY;
-    }
-
     public int size() {
         return count;
+    }
+
+    public int capacity() {
+        return items.length;
     }
 
     public Product[] toArray() {
