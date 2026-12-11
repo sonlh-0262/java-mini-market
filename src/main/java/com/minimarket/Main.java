@@ -19,6 +19,31 @@ public class Main {
         attempt("Price 0", () -> new Product("F03", "Butter", 5, BigDecimal.ZERO));
         attempt("Code X01", () -> new Product("X01", "Unknown", 1, new BigDecimal("1000")));
         System.out.println("Created " + Product.getCreatedCount() + " products");
+
+        attempt("Restock -5", () -> milk.restock(-5));
+        attempt("Restock 0", () -> milk.restock(0));
+        System.out.println(milk);
+
+        int total = 20 + 10 + 5;
+        double average = total / 3;
+        double exactAverage = (double) total / 3;
+        System.out.println("Average stock: " + average + " vs " + exactAverage);
+
+        double price = 10;
+        increase(price);
+        System.out.println("Primitive price after increase: " + price);
+
+        Product sample = new Product("F09", "Sample", 1, new BigDecimal("10"));
+        increase(sample);
+        System.out.println("Product price after increase: " + sample.getUnitPrice().toPlainString());
+    }
+
+    private static void increase(double price) {
+        price += 5;
+    }
+
+    private static void increase(Product p) {
+        p.setUnitPrice(p.getUnitPrice().add(BigDecimal.valueOf(5)));
     }
 
     private static void attempt(String label, Runnable action) {

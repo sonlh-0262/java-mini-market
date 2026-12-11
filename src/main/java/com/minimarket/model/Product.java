@@ -50,6 +50,25 @@ public class Product {
         this.unitPrice = requirePrice(unitPrice);
     }
 
+    public void restock(int amount) {
+        restock(amount, unitPrice);
+    }
+
+    public void restock(int amount, BigDecimal newUnitPrice) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Restock amount must be > 0: " + amount);
+        }
+        BigDecimal price = requirePrice(newUnitPrice);
+        int newQuantity;
+        try {
+            newQuantity = Math.addExact(quantity, amount);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Quantity overflow when restocking " + amount, e);
+        }
+        this.quantity = newQuantity;
+        this.unitPrice = price;
+    }
+
     public BigDecimal inventoryValue() {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }

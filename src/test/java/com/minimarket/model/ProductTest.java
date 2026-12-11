@@ -80,4 +80,45 @@ class ProductTest {
         assertEquals(20, milk.getQuantity());
         assertAmount("32000", milk.getUnitPrice());
     }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-5, 0})
+    void restockRejectsNonPositiveAmount(int amount) {
+        Product milk = milk();
+
+        assertThrows(IllegalArgumentException.class, () -> milk.restock(amount));
+        assertThrows(IllegalArgumentException.class, () -> milk.restock(amount, new BigDecimal("35000")));
+        assertEquals(20, milk.getQuantity());
+        assertAmount("32000", milk.getUnitPrice());
+    }
+
+    @Test
+    void restockRejectsInvalidPriceWithoutChange() {
+        Product milk = milk();
+
+        assertThrows(IllegalArgumentException.class, () -> milk.restock(5, BigDecimal.ZERO));
+        assertEquals(20, milk.getQuantity());
+        assertAmount("32000", milk.getUnitPrice());
+    }
+
+    @Test
+    void restockRejectsOverflow() {
+        Product milk = new Product("F01", "Fresh milk", Integer.MAX_VALUE, new BigDecimal("32000"));
+
+        assertThrows(IllegalArgumentException.class, () -> milk.restock(1));
+        assertEquals(Integer.MAX_VALUE, milk.getQuantity());
+    }
+
+    @Test
+    void restockUpdatesQuantityAndPrice() {
+        Product milk = milk();
+
+        milk.restock(5);
+        assertEquals(25, milk.getQuantity());
+        assertAmount("32000", milk.getUnitPrice());
+
+        milk.restock(5, new BigDecimal("35000"));
+        assertEquals(30, milk.getQuantity());
+        assertAmount("1050000", milk.inventoryValue());
+    }
 }
