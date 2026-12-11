@@ -45,6 +45,63 @@ class InventoryReportTest {
     }
 
     @Test
+    void totalVatByTypeMatchesM1Fixture() {
+        assertAmount("1082000", InventoryReport.totalVat(m1Fixture()));
+    }
+
+    @Test
+    void totalVatByTypeMatchesM2InheritanceFixture() {
+        Product[] items = {
+            new Product("F01", "Fresh milk", 12, new BigDecimal("32000")),
+            new Product("C01", "Ceramic bowl", 60, new BigDecimal("45000")),
+            new Product("E01", "Electric kettle", 2, new BigDecimal("1290000"))
+        };
+
+        assertAmount("547200", InventoryReport.totalVat(items));
+    }
+
+    @Test
+    void totalQuantityMatchesM1Fixture() {
+        assertEquals(27, InventoryReport.totalQuantity(m1Fixture()));
+    }
+
+    @Test
+    void totalQuantityDoesNotOverflowInt() {
+        Product[] items = {
+            new Product("F01", "Fresh milk", Integer.MAX_VALUE, new BigDecimal("1")),
+            new Product("F02", "Bread", Integer.MAX_VALUE, new BigDecimal("1"))
+        };
+
+        assertEquals(2L * Integer.MAX_VALUE, InventoryReport.totalQuantity(items));
+    }
+
+    @Test
+    void lowStockCountMatchesM1Fixture() {
+        assertEquals(1, InventoryReport.lowStockCount(m1Fixture()));
+    }
+
+    @Test
+    void lowStockCountExcludesBoundaries() {
+        Product[] items = {
+            new Product("F01", "Zero", 0, new BigDecimal("1")),
+            new Product("F02", "One", 1, new BigDecimal("1")),
+            new Product("F03", "Nine", 9, new BigDecimal("1")),
+            new Product("F04", "Ten", 10, new BigDecimal("1"))
+        };
+
+        assertEquals(2, InventoryReport.lowStockCount(items));
+    }
+
+    @Test
+    void stockBarUsesOneStarPerFiveUnits() {
+        assertEquals("****", InventoryReport.stockBar(20));
+        assertEquals("*", InventoryReport.stockBar(7));
+        assertEquals("", InventoryReport.stockBar(4));
+        assertEquals("", InventoryReport.stockBar(0));
+        assertEquals("*", InventoryReport.stockBar(5));
+    }
+
+    @Test
     void totalVatSumsRoundedLines() {
         Product[] items = {
             new Product("F03", "Candy", 1, new BigDecimal("10")),

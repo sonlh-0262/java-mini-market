@@ -1,9 +1,13 @@
 package com.minimarket.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,6 +41,98 @@ class ProductTest {
 
         assertEquals("F01", product.getCode());
         assertEquals(milk(), product);
+    }
+
+    @Test
+    void typeFollowsCodePrefix() {
+        assertEquals(ProductType.FOOD, new Product(" f01 ", "Fresh milk", 1, new BigDecimal("1")).getType());
+        assertEquals(ProductType.CROCKERY, new Product("C01", "Ceramic bowl", 1, new BigDecimal("1")).getType());
+        assertEquals(ProductType.ELECTRONICS, new Product("E01", "Kettle", 1, new BigDecimal("1")).getType());
+    }
+
+    @Test
+    void factoriesSetTypeAndOnlyTheirOwnDate() {
+        LocalDate date = LocalDate.of(2026, 10, 12);
+
+        Product food = Product.food("F01", "Fresh milk", 1, new BigDecimal("1"), date, date);
+        Product crockery = Product.crockery("C01", "Ceramic bowl", 1, new BigDecimal("1"), date);
+        Product electronics = Product.electronics("E01", "Kettle", 1, new BigDecimal("1"));
+
+        assertEquals(ProductType.FOOD, food.getType());
+        assertEquals(date, food.getManufactureDate());
+        assertEquals(date, food.getExpiryDate());
+        assertNull(food.getImportDate());
+        assertEquals(ProductType.CROCKERY, crockery.getType());
+        assertEquals(date, crockery.getImportDate());
+        assertNull(crockery.getManufactureDate());
+        assertNull(crockery.getExpiryDate());
+        assertEquals(ProductType.ELECTRONICS, electronics.getType());
+        assertNull(electronics.getManufactureDate());
+        assertNull(electronics.getExpiryDate());
+        assertNull(electronics.getImportDate());
+    }
+
+    @Test
+    void factoriesRejectCodeOfOtherType() {
+        int before = Product.getCreatedCount();
+        BigDecimal price = new BigDecimal("1");
+        LocalDate date = LocalDate.of(2026, 10, 12);
+
+        assertThrows(IllegalArgumentException.class, () -> Product.food("E01", "Kettle", 1, price, date, date));
+        assertThrows(IllegalArgumentException.class, () -> Product.crockery("F01", "Milk", 1, price, date));
+        assertThrows(IllegalArgumentException.class, () -> Product.electronics("C01", "Bowl", 1, price));
+        assertEquals(before, Product.getCreatedCount());
+    }
+
+    @Test
+    void collapsesWhitespaceInName() {
+        Product product = new Product("F01", "  Sữa   tươi \t Vinamilk ", 1, new BigDecimal("32000"));
+
+        assertEquals("Sữa tươi Vinamilk", product.getName());
+    }
+
+    @Test
+    void rejectsExpiryBeforeManufactureWithoutCounting() {
+        int before = Product.getCreatedCount();
+        BigDecimal price = new BigDecimal("32000");
+
+        assertThrows(IllegalArgumentException.class, () -> Product.food("F01", "Sữa tươi", 1, price,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 8, 1)));
+        assertEquals(before, Product.getCreatedCount());
+    }
+
+    @Test
+    void acceptsExpiryOnManufactureDate() {
+        LocalDate date = LocalDate.of(2026, 9, 1);
+
+        Product food = Product.food("F01", "Sữa tươi", 1, new BigDecimal("32000"), date, date);
+
+        assertEquals(date, food.getExpiryDate());
+    }
+
+    @Test
+    void acceptsAlreadyExpiredFood() {
+        Product food = Product.food("F01", "Sữa tươi", 1, new BigDecimal("32000"),
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 1));
+
+        assertTrue(food.isExpired(LocalDate.of(2026, 10, 12)));
+    }
+
+    @Test
+    void expiryDayItselfIsNotExpired() {
+        LocalDate today = LocalDate.of(2026, 10, 12);
+        Product food = Product.food("F01", "Sữa tươi", 1, new BigDecimal("32000"), today.minusDays(30), today);
+
+        assertFalse(food.isExpired(today));
+        assertTrue(food.isExpired(today.plusDays(1)));
+    }
+
+    @Test
+    void productWithoutExpiryIsNeverExpired() {
+        Product kettle = Product.electronics("E01", "Kettle", 1, new BigDecimal("1"));
+
+        assertFalse(kettle.isExpired(LocalDate.of(2026, 10, 12)));
+        assertThrows(IllegalArgumentException.class, () -> kettle.isExpired(null));
     }
 
     @ParameterizedTest

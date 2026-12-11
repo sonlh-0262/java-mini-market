@@ -1,67 +1,75 @@
 package com.minimarket;
 
 import com.minimarket.model.Product;
-import com.minimarket.service.InventoryReport;
+import com.minimarket.repository.ProductStore;
+import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 
 public class Main {
     public static void main(String[] args) {
-        System.out.println("Java Mini Market v0.1 - JDK " + Runtime.version());
-
-        var milk = new Product("F01", "Fresh milk", 20, new BigDecimal("32000"));
-        var bowl = new Product("C01", "Ceramic bowl", new BigDecimal("45000"));
-        var kettle = new Product("E01", "Electric kettle", 7, new BigDecimal("1500000"));
-        System.out.println(milk);
-        System.out.println(bowl);
-        System.out.println(kettle);
-        System.out.println("Created " + Product.getCreatedCount() + " products");
-
-        attempt("Quantity -1", () -> new Product("F02", "Bread", -1, new BigDecimal("15000")));
-        attempt("Price 0", () -> new Product("F03", "Butter", 5, BigDecimal.ZERO));
-        attempt("Code X01", () -> new Product("X01", "Unknown", 1, new BigDecimal("1000")));
-        System.out.println("Created " + Product.getCreatedCount() + " products");
-
-        attempt("Restock -5", () -> milk.restock(-5));
-        attempt("Restock 0", () -> milk.restock(0));
-        System.out.println(milk);
-
-        var total = 20 + 10 + 5;
-        double average = total / 3;
-        double exactAverage = (double) total / 3;
-        System.out.println("Average stock: " + average + " vs " + exactAverage);
-
-        double price = 10;
-        increase(price);
-        System.out.println("Primitive price after increase: " + price);
-
-        var sample = new Product("F09", "Sample", 1, new BigDecimal("10"));
-        increase(sample);
-        System.out.println("Product price after increase: " + sample.getUnitPrice().toPlainString());
-
-        var exactSum = new BigDecimal("0.1").add(new BigDecimal("0.2"));
-        System.out.println("0.1 + 0.2: double " + (0.1 + 0.2) + " vs BigDecimal " + exactSum.toPlainString());
-
-        var rice = new Product("F02", "Rice bag", 3, new BigDecimal("12500.50"));
-        Product[] items = {milk, bowl, kettle, rice};
-        System.out.println("3 x 12500.50 = " + rice.inventoryValue().toPlainString());
-        System.out.println("Total inventory value: " + InventoryReport.totalInventoryValue(items).toPlainString());
-
-        System.out.println(milk.toSummary());
+        String mode = args.length > 0 ? args[0] : "";
+        switch (mode) {
+            case "store-demo" -> runStoreDemo();
+            case "sort-demo" -> runSortDemo();
+            case "report-demo" -> runReportDemo();
+            default -> new MarketApp().run();
+        }
     }
 
-    private static void increase(double price) {
-        price += 5;
+    private static void runStoreDemo() {
+        ProductStore store = new ProductStore();
+        addAndReport(store, "F01", "Sữa tươi Vinamilk", 12, "32000");
+        addAndReport(store, "C01", "Bát sứ Minh Long", 60, "45000");
+        addAndReport(store, "f01", "Sữa chua", 5, "10000");
+        printAll(store);
     }
 
-    private static void increase(Product p) {
-        p.setUnitPrice(p.getUnitPrice().add(BigDecimal.valueOf(5)));
+    private static void runSortDemo() {
+        ProductStore store = new ProductStore();
+        String[] codes = {"F03", "E02", "C02", "F01", "E01", "C03", "F02", "C01", "E03", "F04"};
+        for (String code : codes) {
+            addAndReport(store, code, "Hàng " + code, 1, "1000");
+        }
+        System.out.println("Số hàng: " + store.size() + ", sức chứa: " + store.capacity());
+        System.out.println(store.remove("C03") ? "Đã xóa C03" : "Không tìm thấy C03");
+        printAll(store);
+        store.sortByCode();
+        System.out.println("Sau khi sắp xếp theo mã:");
+        printAll(store);
     }
 
-    private static void attempt(String label, Runnable action) {
-        try {
-            action.run();
-        } catch (IllegalArgumentException e) {
-            System.out.println(label + " rejected: " + e.getMessage());
+    private static void runReportDemo() {
+        Clock fixed = Clock.fixed(Instant.parse("2026-10-12T00:00:00Z"), StockReport.ZONE);
+        StockReport report = new StockReport(fixed);
+        Product[] items = {
+            Product.crockery("C01", "Bát sứ Minh Long", 60, new BigDecimal("45000"), LocalDate.of(2026, 9, 1)),
+            Product.food("F01", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"),
+                    LocalDate.of(2026, 9, 5), LocalDate.of(2026, 10, 5)),
+            Product.food("F02", "Bánh mì", 5, new BigDecimal("15000"),
+                    LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 20)),
+            Product.electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"))
+        };
+        System.out.println(report.title());
+        for (String line : report.lines(items)) {
+            System.out.println(line);
+        }
+    }
+
+    private static void addAndReport(ProductStore store, String rawCode, String name, int quantity, String unitPrice) {
+        Product product = new Product(rawCode, name, quantity, new BigDecimal(unitPrice));
+        if (store.add(product)) {
+            System.out.println("Đã thêm " + product.getCode());
+        } else {
+            System.out.println("Mã đã tồn tại: " + rawCode);
+        }
+    }
+
+    private static void printAll(ProductStore store) {
+        for (Product product : store.toArray()) {
+            System.out.println(product);
         }
     }
 }

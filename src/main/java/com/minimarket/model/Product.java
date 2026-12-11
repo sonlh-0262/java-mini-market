@@ -2,25 +2,53 @@ package com.minimarket.model;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 
 public class Product {
     private static int createdCount;
 
     private final String code;
+    private final ProductType type;
+    private final LocalDate manufactureDate;
+    private final LocalDate expiryDate;
+    private final LocalDate importDate;
     private String name;
     private int quantity;
     private BigDecimal unitPrice;
 
     public Product(String code, String name, int quantity, BigDecimal unitPrice) {
-        this.code = ProductCodes.normalize(code);
-        this.name = requireName(name);
-        this.quantity = requireQuantity(quantity);
-        this.unitPrice = requirePrice(unitPrice);
-        createdCount++;
+        this(ProductCodes.typeOf(code), code, name, quantity, unitPrice, null, null, null);
     }
 
     public Product(String code, String name, BigDecimal unitPrice) {
         this(code, name, 0, unitPrice);
+    }
+
+    private Product(ProductType type, String code, String name, int quantity, BigDecimal unitPrice,
+                    LocalDate manufactureDate, LocalDate expiryDate, LocalDate importDate) {
+        this.code = ProductCodes.normalize(code);
+        this.type = requireMatchingType(type, this.code);
+        this.name = ProductCodes.normalizeName(name);
+        this.quantity = requireQuantity(quantity);
+        this.unitPrice = requirePrice(unitPrice);
+        requireExpiryNotBeforeManufacture(manufactureDate, expiryDate);
+        this.manufactureDate = manufactureDate;
+        this.expiryDate = expiryDate;
+        this.importDate = importDate;
+        createdCount++;
+    }
+
+    public static Product food(String code, String name, int quantity, BigDecimal unitPrice,
+                               LocalDate manufactureDate, LocalDate expiryDate) {
+        return new Product(ProductType.FOOD, code, name, quantity, unitPrice, manufactureDate, expiryDate, null);
+    }
+
+    public static Product crockery(String code, String name, int quantity, BigDecimal unitPrice, LocalDate importDate) {
+        return new Product(ProductType.CROCKERY, code, name, quantity, unitPrice, null, null, importDate);
+    }
+
+    public static Product electronics(String code, String name, int quantity, BigDecimal unitPrice) {
+        return new Product(ProductType.ELECTRONICS, code, name, quantity, unitPrice, null, null, null);
     }
 
     public static int getCreatedCount() {
@@ -29,6 +57,22 @@ public class Product {
 
     public String getCode() {
         return code;
+    }
+
+    public ProductType getType() {
+        return type;
+    }
+
+    public LocalDate getManufactureDate() {
+        return manufactureDate;
+    }
+
+    public LocalDate getExpiryDate() {
+        return expiryDate;
+    }
+
+    public LocalDate getImportDate() {
+        return importDate;
     }
 
     public String getName() {
@@ -57,17 +101,24 @@ public class Product {
 
     public void restock(int amount, BigDecimal newUnitPrice) {
         if (amount <= 0) {
-            throw new IllegalArgumentException("Restock amount must be > 0: " + amount);
+            throw new IllegalArgumentException("Số lượng nhập thêm phải > 0: " + amount);
         }
         BigDecimal price = requirePrice(newUnitPrice);
         int newQuantity;
         try {
             newQuantity = Math.addExact(quantity, amount);
         } catch (ArithmeticException e) {
-            throw new IllegalArgumentException("Quantity overflow when restocking " + amount, e);
+            throw new IllegalArgumentException("Tồn kho vượt giới hạn khi nhập thêm " + amount, e);
         }
         this.quantity = newQuantity;
         this.unitPrice = price;
+    }
+
+    public boolean isExpired(LocalDate today) {
+        if (today == null) {
+            throw new IllegalArgumentException("Ngày kiểm tra không được để trống");
+        }
+        return expiryDate != null && expiryDate.isBefore(today);
     }
 
     public BigDecimal inventoryValue() {
@@ -99,23 +150,29 @@ public class Product {
                 + " | Value: " + inventoryValue().toPlainString();
     }
 
-    private static String requireName(String name) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Product name is required");
+    private static ProductType requireMatchingType(ProductType type, String code) {
+        if (type != ProductCodes.typeOf(code)) {
+            throw new IllegalArgumentException("Mã " + code + " không khớp loại " + type);
         }
-        return name.strip();
+        return type;
+    }
+
+    private static void requireExpiryNotBeforeManufacture(LocalDate manufactureDate, LocalDate expiryDate) {
+        if (manufactureDate != null && expiryDate != null && expiryDate.isBefore(manufactureDate)) {
+            throw new IllegalArgumentException("Hạn dùng không được trước ngày sản xuất");
+        }
     }
 
     private static int requireQuantity(int quantity) {
         if (quantity < 0) {
-            throw new IllegalArgumentException("Quantity must be >= 0: " + quantity);
+            throw new IllegalArgumentException("Số lượng phải >= 0: " + quantity);
         }
         return quantity;
     }
 
     private static BigDecimal requirePrice(BigDecimal price) {
         if (price == null || price.signum() <= 0) {
-            throw new IllegalArgumentException("Unit price must be > 0: " + price);
+            throw new IllegalArgumentException("Đơn giá phải > 0: " + (price == null ? null : price.toPlainString()));
         }
         return price;
     }
