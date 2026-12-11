@@ -1,9 +1,11 @@
 package com.minimarket.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,6 +39,44 @@ class ProductTest {
 
         assertEquals("F01", product.getCode());
         assertEquals(milk(), product);
+    }
+
+    @Test
+    void typeFollowsCodePrefix() {
+        assertEquals(ProductType.FOOD, new Product(" f01 ", "Fresh milk", 1, new BigDecimal("1")).getType());
+        assertEquals(ProductType.CROCKERY, new Product("C01", "Ceramic bowl", 1, new BigDecimal("1")).getType());
+        assertEquals(ProductType.ELECTRONICS, new Product("E01", "Kettle", 1, new BigDecimal("1")).getType());
+    }
+
+    @Test
+    void factoriesSetTypeAndOnlyTheirOwnDate() {
+        LocalDate date = LocalDate.of(2026, 10, 12);
+
+        Product food = Product.food("F01", "Fresh milk", 1, new BigDecimal("1"), date);
+        Product crockery = Product.crockery("C01", "Ceramic bowl", 1, new BigDecimal("1"), date);
+        Product electronics = Product.electronics("E01", "Kettle", 1, new BigDecimal("1"));
+
+        assertEquals(ProductType.FOOD, food.getType());
+        assertEquals(date, food.getExpiryDate());
+        assertNull(food.getImportDate());
+        assertEquals(ProductType.CROCKERY, crockery.getType());
+        assertEquals(date, crockery.getImportDate());
+        assertNull(crockery.getExpiryDate());
+        assertEquals(ProductType.ELECTRONICS, electronics.getType());
+        assertNull(electronics.getExpiryDate());
+        assertNull(electronics.getImportDate());
+    }
+
+    @Test
+    void factoriesRejectCodeOfOtherType() {
+        int before = Product.getCreatedCount();
+        BigDecimal price = new BigDecimal("1");
+        LocalDate date = LocalDate.of(2026, 10, 12);
+
+        assertThrows(IllegalArgumentException.class, () -> Product.food("E01", "Kettle", 1, price, date));
+        assertThrows(IllegalArgumentException.class, () -> Product.crockery("F01", "Milk", 1, price, date));
+        assertThrows(IllegalArgumentException.class, () -> Product.electronics("C01", "Bowl", 1, price));
+        assertEquals(before, Product.getCreatedCount());
     }
 
     @ParameterizedTest

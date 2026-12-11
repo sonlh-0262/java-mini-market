@@ -2,25 +2,49 @@ package com.minimarket.model;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 
 public class Product {
     private static int createdCount;
 
     private final String code;
+    private final ProductType type;
+    private final LocalDate expiryDate;
+    private final LocalDate importDate;
     private String name;
     private int quantity;
     private BigDecimal unitPrice;
 
     public Product(String code, String name, int quantity, BigDecimal unitPrice) {
-        this.code = ProductCodes.normalize(code);
-        this.name = requireName(name);
-        this.quantity = requireQuantity(quantity);
-        this.unitPrice = requirePrice(unitPrice);
-        createdCount++;
+        this(ProductCodes.typeOf(code), code, name, quantity, unitPrice, null, null);
     }
 
     public Product(String code, String name, BigDecimal unitPrice) {
         this(code, name, 0, unitPrice);
+    }
+
+    private Product(ProductType type, String code, String name, int quantity, BigDecimal unitPrice,
+                    LocalDate expiryDate, LocalDate importDate) {
+        this.code = ProductCodes.normalize(code);
+        this.type = requireMatchingType(type, this.code);
+        this.name = requireName(name);
+        this.quantity = requireQuantity(quantity);
+        this.unitPrice = requirePrice(unitPrice);
+        this.expiryDate = expiryDate;
+        this.importDate = importDate;
+        createdCount++;
+    }
+
+    public static Product food(String code, String name, int quantity, BigDecimal unitPrice, LocalDate expiryDate) {
+        return new Product(ProductType.FOOD, code, name, quantity, unitPrice, expiryDate, null);
+    }
+
+    public static Product crockery(String code, String name, int quantity, BigDecimal unitPrice, LocalDate importDate) {
+        return new Product(ProductType.CROCKERY, code, name, quantity, unitPrice, null, importDate);
+    }
+
+    public static Product electronics(String code, String name, int quantity, BigDecimal unitPrice) {
+        return new Product(ProductType.ELECTRONICS, code, name, quantity, unitPrice, null, null);
     }
 
     public static int getCreatedCount() {
@@ -29,6 +53,18 @@ public class Product {
 
     public String getCode() {
         return code;
+    }
+
+    public ProductType getType() {
+        return type;
+    }
+
+    public LocalDate getExpiryDate() {
+        return expiryDate;
+    }
+
+    public LocalDate getImportDate() {
+        return importDate;
     }
 
     public String getName() {
@@ -97,6 +133,13 @@ public class Product {
         return code + " | " + name + " | Qty: " + quantity
                 + " | Unit price: " + unitPrice.toPlainString()
                 + " | Value: " + inventoryValue().toPlainString();
+    }
+
+    private static ProductType requireMatchingType(ProductType type, String code) {
+        if (type != ProductCodes.typeOf(code)) {
+            throw new IllegalArgumentException("Mã " + code + " không khớp loại " + type);
+        }
+        return type;
     }
 
     private static String requireName(String name) {

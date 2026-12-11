@@ -19,4 +19,14 @@ public final class ProductCodes {
         }
         return code;
     }
+
+    public static ProductType typeOf(String code) {
+        String canonical = normalize(code);
+        return switch (canonical.charAt(0)) {
+            case 'F' -> ProductType.FOOD;
+            case 'C' -> ProductType.CROCKERY;
+            case 'E' -> ProductType.ELECTRONICS;
+            default -> throw new IllegalArgumentException("Mã hàng không hợp lệ: '" + code + "'");
+        };
+    }
 }
