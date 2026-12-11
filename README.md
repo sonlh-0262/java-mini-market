@@ -12,6 +12,7 @@ Console app for mini market inventory (Java Core mini project).
 ```bash
 mvn clean verify          # build and run tests
 mvn -q compile exec:java  # run com.minimarket.Main
+mvn -q compile exec:java -Dexec.args=store-demo  # Bài 3: add F01, C01, f01 to a new store
 java demos/ShadowingDemo.java
 ```
 
@@ -26,7 +27,7 @@ java demos/ShadowingDemo.java
 ## Bài 2 — Control statements (console menu)
 
 `Main` starts `MarketApp`, a `do-while` + `switch` menu seeded with fixture M1-menu
-(F01 Sữa tươi 20 × 32000, C01 Bát sứ 0 × 45000, E01 Nồi cơm điện 7 × 1500000):
+(F01 Sữa tươi Vinamilk 20 × 32000, C01 Bát sứ Minh Long 0 × 45000, E01 Nồi cơm điện 7 × 1500000):
 
 | Option | Action |
 |---|---|
@@ -36,11 +37,12 @@ java demos/ShadowingDemo.java
 | 4 | Stock report: in-stock items only, total quantity, total value, low stock count (0 < qty < 10), chart with one `*` per 5 units |
 | 5 | VAT report: line value and VAT per product (`setScale(0, HALF_UP)`), total VAT = sum of rounded lines |
 | 6 | Sales rating per product, using `LocalDate.now()` read only in `MarketApp` |
+| 7 | Find by name (Bài 3) |
 | 0 | Exit |
 
 Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is re-asked instead of crashing.
 
-- `ProductStore` keeps products in a fixed `Product[100]` array with `count`; it rejects `null`, duplicate codes (after normalization) and a full store without changing data.
+- `ProductStore` keeps products in a fixed `Product[100]` array with `count`; it rejects `null` with an exception, and duplicate codes (after normalization) or a full store by returning `false`, without changing data.
 - `InventoryReport.totalQuantity` returns `long`; `lowStockCount` and `stockBar` back the report.
 
 ## Bài 4–5 — Switch expression, VAT and sales rating
@@ -50,4 +52,14 @@ Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is r
 - `ProductRules.vatRate(ProductType)` is a switch expression without `default`: FOOD 0.05, CROCKERY and ELECTRONICS 0.10. Adding a constant such as `COSMETIC` fails the build with `the switch expression does not cover all possible input values`.
 - `ProductRules.evaluateSales(Product, LocalDate today)` uses guard clauses: ELECTRONICS qty < 3 → `bán được`; FOOD qty > 0 and expired → `khó bán`; CROCKERY qty > 50 and stored > 10 days → `bán chậm`; otherwise `bình thường`.
 - `ProductRulesTest` runs the five cases from section 3.2 with today = 2026-10-12, plus boundaries (expiry today, exactly 10 days, qty 50 and 3).
-- Adding food or crockery asks for a date (`yyyy-MM-dd`) and re-asks on `DateTimeParseException`.
+- Adding food asks for manufacture and expiry dates, crockery for the import date.
+
+## Bài 3 — String, Array & Date
+
+- `ProductStore`: `items` + `count`; `indexOf(code)` normalizes with `ProductCodes.normalize` and compares canonical codes; `add` returns `false` on duplicate or full store; `toArray()` returns `Arrays.copyOf(items, count)` (a shallow copy: same `Product` objects).
+- `store-demo` adds F01, C01, then f01 to a new store: prints `Đã thêm F01`, `Đã thêm C01`, `Mã đã tồn tại: f01` and exactly 2 rows.
+- `ProductCodes.normalizeName` strips and collapses whitespace (`"  Sữa   tươi  Vinamilk "` → `"Sữa tươi Vinamilk"`); the `Product` constructor uses it, and `normalize` for the final `code`.
+- `findByName(keyword)` matches `contains` on `toLowerCase(Locale.ROOT)` of both sides (AS-05) and returns an empty array when nothing matches; menu option 7 prints the result as a `StringBuilder` table formatted with `Locale.ROOT`.
+- `Product` holds three dates for now: `manufactureDate`, `expiryDate` (food) and `importDate` (crockery). Expiry before manufacture is rejected; an already expired product is still valid.
+- Console dates use one formatter `dd/MM/uuuu` with `ResolverStyle.STRICT`: `31/02/2026` prints `Ngày không hợp lệ: 31/02/2026` and is asked again (the default `SMART` style would silently give 28/02/2026).
+- Lists show dates as `dd/MM/uuuu` and tag `[HẾT HẠN]` when `isExpired(today)` (expiry strictly before today). `LocalDate.now()` is read only in `MarketApp.today()`.
