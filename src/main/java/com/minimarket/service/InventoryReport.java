@@ -26,6 +26,14 @@ public final class InventoryReport {
         return total;
     }
 
+    public static BigDecimal totalVat(Product[] items) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (Product item : items) {
+            total = total.add(ProductRules.vatAmount(item));
+        }
+        return total;
+    }
+
     public static long totalQuantity(Product[] items) {
         long total = 0;
         for (Product item : items) {

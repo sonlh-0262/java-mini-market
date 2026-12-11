@@ -45,6 +45,22 @@ class InventoryReportTest {
     }
 
     @Test
+    void totalVatByTypeMatchesM1Fixture() {
+        assertAmount("1082000", InventoryReport.totalVat(m1Fixture()));
+    }
+
+    @Test
+    void totalVatByTypeMatchesM2InheritanceFixture() {
+        Product[] items = {
+            new Product("F01", "Fresh milk", 12, new BigDecimal("32000")),
+            new Product("C01", "Ceramic bowl", 60, new BigDecimal("45000")),
+            new Product("E01", "Electric kettle", 2, new BigDecimal("1290000"))
+        };
+
+        assertAmount("547200", InventoryReport.totalVat(items));
+    }
+
+    @Test
     void totalQuantityMatchesM1Fixture() {
         assertEquals(27, InventoryReport.totalQuantity(m1Fixture()));
     }
