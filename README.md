@@ -12,7 +12,9 @@ Console app for mini market inventory (Java Core mini project).
 ```bash
 mvn clean verify          # build and run tests
 mvn -q compile exec:java  # run com.minimarket.Main
-mvn -q compile exec:java -Dexec.args=store-demo  # Bài 3: add F01, C01, f01 to a new store
+mvn -q compile exec:java -Dexec.args=store-demo   # Bài 3.1: add F01, C01, f01 to a new store
+mvn -q compile exec:java -Dexec.args=sort-demo    # Bài 3.4: add 10 products, remove C03, sort by code
+mvn -q compile exec:java -Dexec.args=report-demo  # Bài 3.5: stock report with Clock.fixed on 12/10/2026
 java demos/ShadowingDemo.java
 ```
 
@@ -38,11 +40,12 @@ java demos/ShadowingDemo.java
 | 5 | VAT report: line value and VAT per product (`setScale(0, HALF_UP)`), total VAT = sum of rounded lines |
 | 6 | Sales rating per product, using `LocalDate.now()` read only in `MarketApp` |
 | 7 | Find by name (Bài 3) |
+| 8 | Expiry and storage report (Bài 3) |
 | 0 | Exit |
 
 Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is re-asked instead of crashing.
 
-- `ProductStore` keeps products in a fixed `Product[100]` array with `count`; it rejects `null` with an exception, and duplicate codes (after normalization) or a full store by returning `false`, without changing data.
+- `ProductStore` keeps products in an array with `count`; it rejects `null` with an exception and duplicate codes (after normalization) by returning `false`, without changing data.
 - `InventoryReport.totalQuantity` returns `long`; `lowStockCount` and `stockBar` back the report.
 
 ## Bài 4–5 — Switch expression, VAT and sales rating
@@ -56,10 +59,25 @@ Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is r
 
 ## Bài 3 — String, Array & Date
 
-- `ProductStore`: `items` + `count`; `indexOf(code)` normalizes with `ProductCodes.normalize` and compares canonical codes; `add` returns `false` on duplicate or full store; `toArray()` returns `Arrays.copyOf(items, count)` (a shallow copy: same `Product` objects).
+- `ProductStore`: `items` + `count`; `indexOf(code)` normalizes with `ProductCodes.normalize` and compares canonical codes; `add` returns `false` on duplicate; `toArray()` returns `Arrays.copyOf(items, count)` (a shallow copy: same `Product` objects).
 - `store-demo` adds F01, C01, then f01 to a new store: prints `Đã thêm F01`, `Đã thêm C01`, `Mã đã tồn tại: f01` and exactly 2 rows.
 - `ProductCodes.normalizeName` strips and collapses whitespace (`"  Sữa   tươi  Vinamilk "` → `"Sữa tươi Vinamilk"`); the `Product` constructor uses it, and `normalize` for the final `code`.
 - `findByName(keyword)` matches `contains` on `toLowerCase(Locale.ROOT)` of both sides (AS-05) and returns an empty array when nothing matches; menu option 7 prints the result as a `StringBuilder` table formatted with `Locale.ROOT`.
 - `Product` holds three dates for now: `manufactureDate`, `expiryDate` (food) and `importDate` (crockery). Expiry before manufacture is rejected; an already expired product is still valid.
 - Console dates use one formatter `dd/MM/uuuu` with `ResolverStyle.STRICT`: `31/02/2026` prints `Ngày không hợp lệ: 31/02/2026` and is asked again (the default `SMART` style would silently give 28/02/2026).
 - Lists show dates as `dd/MM/uuuu` and tag `[HẾT HẠN]` when `isExpired(today)` (expiry strictly before today). `LocalDate.now()` is read only in `MarketApp.today()`.
+
+### Extension — growing array store (Bài 4)
+
+- Initial capacity 4; when full, `add` doubles it with `Arrays.copyOf` (10 products → capacity 16).
+- `remove(code)` shifts the tail left with `System.arraycopy`, decrements `count` and sets the old last slot to `null`; a missing code returns `false`, an invalid code throws, and the store is unchanged in both cases.
+- `sortByCode()` sorts only `[0, count)` with `Arrays.sort(items, 0, count, Comparator.comparing(Product::getCode))`.
+- `sort-demo` adds 10 products, removes C03 from the middle (9 left, order kept, no `null`) and prints them sorted C…, E…, F….
+
+### Extension — testable expiry and storage report (Bài 5)
+
+- `StockReport` takes a `Clock` in its constructor; "now" is `ZonedDateTime.ofInstant(clock.instant(), Asia/Ho_Chi_Minh)`, so the date does not depend on the clock's or the machine's zone.
+- `daysLeft` and `daysInStock` use `ChronoUnit.DAYS.between` (total days, not `Period.getDays()`).
+- The title ends with the time formatted `dd/MM/yyyy HH:mm XXX`.
+- `report-demo` uses `Clock.fixed(2026-10-12T00:00:00Z)`: title `12/10/2026 07:00 +07:00`, `C01 … lưu kho 41 ngày`, `F01 … quá hạn 7 ngày` — the same output on any day.
+- The menu uses the system clock through the same `StockReport`, which is now the only source of "today" in `MarketApp`.
