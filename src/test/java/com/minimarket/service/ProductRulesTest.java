@@ -17,7 +17,7 @@ class ProductRulesTest {
     }
 
     private static Product food(int quantity, LocalDate expiryDate) {
-        return Product.food("F01", "Sữa tươi", quantity, new BigDecimal("32000"), expiryDate);
+        return Product.food("F01", "Sữa tươi", quantity, new BigDecimal("32000"), null, expiryDate);
     }
 
     private static Product crockery(int quantity, LocalDate importDate) {

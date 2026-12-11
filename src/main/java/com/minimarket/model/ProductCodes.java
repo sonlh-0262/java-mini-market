@@ -20,6 +20,13 @@ public final class ProductCodes {
         return code;
     }
 
+    public static String normalizeName(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("Tên hàng không được để trống");
+        }
+        return String.join(" ", raw.strip().split("\\s+"));
+    }
+
     public static ProductType typeOf(String code) {
         String canonical = normalize(code);
         return switch (canonical.charAt(0)) {

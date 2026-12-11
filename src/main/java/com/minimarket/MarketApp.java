@@ -8,17 +8,25 @@ import com.minimarket.service.InventoryReport;
 import com.minimarket.service.ProductRules;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public class MarketApp {
+    static final DateTimeFormatter CONSOLE_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final String TABLE_ROW = "%-4s %-25s %10s %12s%n";
+
     private final ProductStore store = new ProductStore();
     private final Scanner sc = new Scanner(System.in);
 
     public MarketApp() {
-        store.add(Product.food("F01", "Sữa tươi", 20, new BigDecimal("32000"), LocalDate.of(2027, 1, 15)));
-        store.add(Product.crockery("C01", "Bát sứ", 0, new BigDecimal("45000"), LocalDate.of(2026, 10, 1)));
+        store.add(Product.food("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000"),
+                LocalDate.of(2026, 7, 15), LocalDate.of(2027, 1, 15)));
+        store.add(Product.crockery("C01", "Bát sứ Minh Long", 0, new BigDecimal("45000"), LocalDate.of(2026, 10, 1)));
         store.add(Product.electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000")));
     }
 
@@ -48,13 +56,14 @@ public class MarketApp {
                 4. Báo cáo tồn kho
                 5. Báo cáo VAT
                 6. Đánh giá mức bán
+                7. Tìm theo tên
                 0. Thoát""");
     }
 
     private void handle(int choice) {
         switch (choice) {
             case 1:
-                listProducts();
+                printAll();
                 break;
             case 2:
                 addProduct();
@@ -71,6 +80,9 @@ public class MarketApp {
             case 6:
                 printSalesRatings();
                 break;
+            case 7:
+                findByName();
+                break;
             case 0:
                 System.out.println("Tạm biệt!");
                 break;
@@ -79,14 +91,15 @@ public class MarketApp {
         }
     }
 
-    private void listProducts() {
-        Product[] items = store.getAll();
+    private void printAll() {
+        Product[] items = store.toArray();
         if (items.length == 0) {
             System.out.println("Kho chưa có hàng");
             return;
         }
+        LocalDate today = today();
         for (int i = 0; i < items.length; i++) {
-            System.out.println((i + 1) + ". " + items[i]);
+            System.out.println((i + 1) + ". " + describe(items[i], today));
         }
     }
 
@@ -95,23 +108,28 @@ public class MarketApp {
             System.out.println("Kho đã đầy, không thể thêm hàng");
             return;
         }
-        String code = ProductCodes.normalize(readLine("Mã hàng: "));
-        if (store.findByCode(code) != null) {
-            System.out.println("Mã " + code + " đã tồn tại");
+        String rawCode = readLine("Mã hàng: ");
+        String code = ProductCodes.normalize(rawCode);
+        if (store.indexOf(code) >= 0) {
+            System.out.println("Mã đã tồn tại: " + rawCode.strip());
             return;
         }
         String name = readLine("Tên hàng: ");
         int quantity = readInt("Số lượng: ", 0, Integer.MAX_VALUE);
         BigDecimal unitPrice = readPrice("Đơn giá: ");
-        store.add(createProduct(code, name, quantity, unitPrice));
-        System.out.println("Đã thêm " + code);
+        if (store.add(createProduct(code, name, quantity, unitPrice))) {
+            System.out.println("Đã thêm " + code);
+        } else {
+            System.out.println("Không thể thêm " + code);
+        }
     }
 
     private Product createProduct(String code, String name, int quantity, BigDecimal unitPrice) {
         ProductType type = ProductCodes.typeOf(code);
         return switch (type) {
-            case FOOD -> Product.food(code, name, quantity, unitPrice, readDate("Hạn dùng (yyyy-MM-dd): "));
-            case CROCKERY -> Product.crockery(code, name, quantity, unitPrice, readDate("Ngày nhập (yyyy-MM-dd): "));
+            case FOOD -> Product.food(code, name, quantity, unitPrice,
+                    readDate("Ngày sản xuất (dd/MM/yyyy): "), readDate("Hạn dùng (dd/MM/yyyy): "));
+            case CROCKERY -> Product.crockery(code, name, quantity, unitPrice, readDate("Ngày nhập kho (dd/MM/yyyy): "));
             case ELECTRONICS -> Product.electronics(code, name, quantity, unitPrice);
         };
     }
@@ -123,11 +141,48 @@ public class MarketApp {
             System.out.println("Không tìm thấy hàng " + code);
             return;
         }
-        System.out.println(product);
+        System.out.println(describe(product, today()));
+    }
+
+    private void findByName() {
+        String keyword = readLine("Tên cần tìm: ");
+        Product[] matches = store.findByName(keyword);
+        if (matches.length == 0) {
+            System.out.println("Không tìm thấy hàng có tên chứa '" + keyword.strip() + "'");
+            return;
+        }
+        System.out.print(productTable(matches));
+    }
+
+    private String productTable(Product[] items) {
+        StringBuilder table = new StringBuilder();
+        table.append(String.format(Locale.ROOT, TABLE_ROW, "MÃ", "TÊN HÀNG", "SỐ LƯỢNG", "ĐƠN GIÁ"));
+        for (Product item : items) {
+            table.append(String.format(Locale.ROOT, TABLE_ROW, item.getCode(), item.getName(),
+                    item.getQuantity(), item.getUnitPrice().toPlainString()));
+        }
+        return table.toString();
+    }
+
+    private String describe(Product product, LocalDate today) {
+        StringBuilder line = new StringBuilder(product.toString());
+        appendDate(line, "NSX", product.getManufactureDate());
+        appendDate(line, "HSD", product.getExpiryDate());
+        appendDate(line, "Nhập kho", product.getImportDate());
+        if (product.isExpired(today)) {
+            line.append(" [HẾT HẠN]");
+        }
+        return line.toString();
+    }
+
+    private void appendDate(StringBuilder line, String label, LocalDate date) {
+        if (date != null) {
+            line.append(" | ").append(label).append(": ").append(date.format(CONSOLE_DATE));
+        }
     }
 
     private void printReport() {
-        Product[] items = store.getAll();
+        Product[] items = store.toArray();
         System.out.println("Hàng còn tồn:");
         for (Product item : items) {
             if (item.getQuantity() == 0) {
@@ -148,7 +203,7 @@ public class MarketApp {
     }
 
     private void printVatReport() {
-        Product[] items = store.getAll();
+        Product[] items = store.toArray();
         for (Product item : items) {
             System.out.println(item.getCode() + " | " + item.getName() + " | " + item.getType()
                     + " | Thành tiền: " + item.inventoryValue().toPlainString()
@@ -158,12 +213,16 @@ public class MarketApp {
     }
 
     private void printSalesRatings() {
-        LocalDate today = LocalDate.now();
-        System.out.println("Mức bán ngày " + today + ":");
-        for (Product item : store.getAll()) {
+        LocalDate today = today();
+        System.out.println("Mức bán ngày " + today.format(CONSOLE_DATE) + ":");
+        for (Product item : store.toArray()) {
             System.out.println(item.getCode() + " | " + item.getName() + " | "
                     + ProductRules.evaluateSales(item, today));
         }
+    }
+
+    private LocalDate today() {
+        return LocalDate.now();
     }
 
     private String readLine(String prompt) {
@@ -201,11 +260,11 @@ public class MarketApp {
 
     private LocalDate readDate(String prompt) {
         while (true) {
-            String input = readLine(prompt);
+            String input = readLine(prompt).strip();
             try {
-                return LocalDate.parse(input.strip());
+                return LocalDate.parse(input, CONSOLE_DATE);
             } catch (DateTimeParseException e) {
-                System.out.println("'" + input + "' không phải ngày hợp lệ");
+                System.out.println("Ngày không hợp lệ: " + input);
             }
         }
     }

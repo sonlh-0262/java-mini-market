@@ -43,8 +43,7 @@ public final class ProductRules {
                 }
             }
             case FOOD -> {
-                LocalDate expiryDate = p.getExpiryDate();
-                if (p.getQuantity() > 0 && expiryDate != null && expiryDate.isBefore(today)) {
+                if (p.getQuantity() > 0 && p.isExpired(today)) {
                     return HARD_TO_SELL;
                 }
             }
