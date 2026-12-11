@@ -34,9 +34,20 @@ java demos/ShadowingDemo.java
 | 2 | Add product: code/name read by line, quantity via `readInt`, price via `new BigDecimal(input.strip())` (re-asked on `NumberFormatException`) |
 | 3 | Find by code (normalized); invalid format is reported, valid but missing code prints `Không tìm thấy hàng ...` |
 | 4 | Stock report: in-stock items only, total quantity, total value, low stock count (0 < qty < 10), chart with one `*` per 5 units |
+| 5 | VAT report: line value and VAT per product (`setScale(0, HALF_UP)`), total VAT = sum of rounded lines |
+| 6 | Sales rating per product, using `LocalDate.now()` read only in `MarketApp` |
 | 0 | Exit |
 
 Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is re-asked instead of crashing.
 
 - `ProductStore` keeps products in a fixed `Product[100]` array with `count`; it rejects `null`, duplicate codes (after normalization) and a full store without changing data.
 - `InventoryReport.totalQuantity` returns `long`; `lowStockCount` and `stockBar` back the report.
+
+## Bài 4–5 — Switch expression, VAT and sales rating
+
+- `ProductType { FOOD, CROCKERY, ELECTRONICS }`; `Product.getType()` must match the code prefix (F, C, E).
+- `Product.food(..., expiryDate)`, `Product.crockery(..., importDate)`, `Product.electronics(...)`; the date a type does not use stays `null`.
+- `ProductRules.vatRate(ProductType)` is a switch expression without `default`: FOOD 0.05, CROCKERY and ELECTRONICS 0.10. Adding a constant such as `COSMETIC` fails the build with `the switch expression does not cover all possible input values`.
+- `ProductRules.evaluateSales(Product, LocalDate today)` uses guard clauses: ELECTRONICS qty < 3 → `bán được`; FOOD qty > 0 and expired → `khó bán`; CROCKERY qty > 50 and stored > 10 days → `bán chậm`; otherwise `bình thường`.
+- `ProductRulesTest` runs the five cases from section 3.2 with today = 2026-10-12, plus boundaries (expiry today, exactly 10 days, qty 50 and 3).
+- Adding food or crockery asks for a date (`yyyy-MM-dd`) and re-asks on `DateTimeParseException`.
