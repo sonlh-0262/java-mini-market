@@ -6,13 +6,21 @@ import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.model.SaleEvaluable;
+import com.minimarket.repository.InMemoryProductRepository;
+import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.ProductStore;
 import com.minimarket.service.InventoryReport;
+import com.minimarket.service.ProductComparators;
 import com.minimarket.service.StockReport;
+import com.minimarket.ui.ConsoleMenu;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Set;
+import java.util.TreeSet;
 
 public class Main {
     private static final LocalDate DEMO_TODAY = LocalDate.of(2026, 10, 12);
@@ -25,8 +33,20 @@ public class Main {
             case "report-demo" -> runReportDemo();
             case "inheritance-demo" -> runInheritanceDemo();
             case "interface-demo" -> runInterfaceDemo();
-            default -> new MarketApp().run();
+            case "repository-demo" -> runRepositoryDemo();
+            case "comparator-demo" -> runComparatorDemo();
+            default -> new ConsoleMenu(seededRepository()).run();
         }
+    }
+
+    private static ProductRepository seededRepository() {
+        ProductRepository repo = new InMemoryProductRepository();
+        repo.add(new Food("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000"),
+                LocalDate.of(2026, 7, 15), LocalDate.of(2027, 1, 15), "Vinamilk"));
+        repo.add(new Crockery("C01", "Bát sứ Minh Long", 0, new BigDecimal("45000"),
+                "Minh Long", LocalDate.of(2026, 10, 1)));
+        repo.add(new Electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"), 12, new BigDecimal("0.7")));
+        return repo;
     }
 
     private static void runStoreDemo() {
@@ -96,8 +116,8 @@ public class Main {
         System.out.println(sameCode.equals(store.findByCode("F01")));
     }
 
-    private static void runInterfaceDemo() {
-        Product[] products = {
+    private static Product[] m2Collections() {
+        return new Product[] {
             new Food("F01", "Sữa tươi", 10, new BigDecimal("30000"),
                     LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 20), "Vinamilk"),
             new Food("F02", "Bánh mì", 5, new BigDecimal("15000"),
@@ -106,6 +126,10 @@ public class Main {
             new Electronics("E01", "Nồi cơm điện", 2, new BigDecimal("1500000"), 12, new BigDecimal("0.7")),
             new Electronics("E02", "Quạt điện", 8, new BigDecimal("450000"), 12, new BigDecimal("0.05"))
         };
+    }
+
+    private static void runInterfaceDemo() {
+        Product[] products = m2Collections();
         for (String line : InventoryReport.vatLines(products)) {
             System.out.println(line);
         }
@@ -119,6 +143,35 @@ public class Main {
         for (int i = 0; i < items.length; i++) {
             System.out.println(products[i].getCode() + " → " + items[i].evaluateSale(today));
         }
+    }
+
+    private static void runRepositoryDemo() {
+        ConsoleMenu menu = new ConsoleMenu(new InMemoryProductRepository());
+        String[] codes = {"F01", "F02", "F03", "F04", "C01", "C02", "C03", "C04", "E01", "E02", "E03", "E04"};
+        for (String code : codes) {
+            menu.addProduct(sample(code, "Hàng " + code, 1, new BigDecimal("1000")));
+        }
+        menu.printAll();
+        menu.addProduct(sample("F01", "Sữa chua", 5, new BigDecimal("10000")));
+    }
+
+    private static void runComparatorDemo() {
+        Product[] products = Arrays.copyOf(m2Collections(), 6);
+        products[5] = new Food("F03", "Bánh quy", 20, new BigDecimal("30000"),
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 3, 1), "Kinh Đô");
+        Arrays.sort(products, ProductComparators.REPORT);
+        for (Product product : products) {
+            System.out.println(product.getType() + " | " + product.getCode() + " | "
+                    + product.getUnitPrice().toPlainString());
+        }
+        System.out.println("TreeSet theo giá: " + treeSetSize(products, ProductComparators.BY_PRICE));
+        System.out.println("TreeSet theo giá rồi mã: " + treeSetSize(products, ProductComparators.BY_PRICE_THEN_CODE));
+    }
+
+    private static int treeSetSize(Product[] products, Comparator<Product> comparator) {
+        Set<Product> set = new TreeSet<>(comparator);
+        set.addAll(Arrays.asList(products));
+        return set.size();
     }
 
     private static void addAndReport(ProductStore store, String rawCode, String name, int quantity, String unitPrice) {

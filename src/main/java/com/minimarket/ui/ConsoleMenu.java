@@ -1,4 +1,4 @@
-package com.minimarket;
+package com.minimarket.ui;
 
 import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
@@ -7,7 +7,7 @@ import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.model.ProductType;
 import com.minimarket.model.SaleEvaluable;
-import com.minimarket.repository.ProductStore;
+import com.minimarket.repository.ProductRepository;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
@@ -20,21 +20,20 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-public class MarketApp {
+public class ConsoleMenu {
     static final DateTimeFormatter CONSOLE_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final String TABLE_ROW = "%-4s %-25s %10s %12s%n";
 
-    private final ProductStore store = new ProductStore();
+    private final ProductRepository repo;
     private final Scanner sc = new Scanner(System.in);
     private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
-    public MarketApp() {
-        store.add(new Food("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000"),
-                LocalDate.of(2026, 7, 15), LocalDate.of(2027, 1, 15), "Vinamilk"));
-        store.add(new Crockery("C01", "Bát sứ Minh Long", 0, new BigDecimal("45000"),
-                "Minh Long", LocalDate.of(2026, 10, 1)));
-        store.add(new Electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"), 12, new BigDecimal("0.7")));
+    public ConsoleMenu(ProductRepository repo) {
+        if (repo == null) {
+            throw new IllegalArgumentException("Kho lưu trữ không được để trống");
+        }
+        this.repo = repo;
     }
 
     public void run() {
@@ -102,8 +101,8 @@ public class MarketApp {
         }
     }
 
-    private void printAll() {
-        Product[] items = store.toArray();
+    public void printAll() {
+        Product[] items = repo.findAll();
         if (items.length == 0) {
             System.out.println("Kho chưa có hàng");
             return;
@@ -117,8 +116,8 @@ public class MarketApp {
     private void addProduct() {
         String rawCode = readLine("Mã hàng: ");
         String code = ProductCodes.normalize(rawCode);
-        if (store.indexOf(code) >= 0) {
-            System.out.println("Mã đã tồn tại: " + rawCode.strip());
+        if (repo.findByCode(code).isPresent()) {
+            printDuplicate(code);
             return;
         }
         String name = readLine("Tên hàng: ");
@@ -128,11 +127,19 @@ public class MarketApp {
         if (product instanceof Crockery crockery) {
             crockery.validateImportDate(today());
         }
-        if (store.add(product)) {
-            System.out.println("Đã thêm " + code);
+        addProduct(product);
+    }
+
+    public void addProduct(Product product) {
+        if (repo.add(product)) {
+            System.out.println("Đã thêm " + product.getCode());
         } else {
-            System.out.println("Mã đã tồn tại: " + code);
+            printDuplicate(product.getCode());
         }
+    }
+
+    private void printDuplicate(String code) {
+        System.out.println("Mã " + code + " đã tồn tại");
     }
 
     private Product createProduct(String code, String name, int quantity, BigDecimal unitPrice) {
@@ -150,17 +157,14 @@ public class MarketApp {
 
     private void findProduct() {
         String code = ProductCodes.normalize(readLine("Mã cần tìm: "));
-        Product product = store.findByCode(code);
-        if (product == null) {
-            System.out.println("Không tìm thấy hàng " + code);
-            return;
-        }
-        System.out.println(describe(product, today()));
+        repo.findByCode(code).ifPresentOrElse(
+                product -> System.out.println(describe(product, today())),
+                () -> System.out.println("Không tìm thấy hàng " + code));
     }
 
     private void findByName() {
         String keyword = readLine("Tên cần tìm: ");
-        Product[] matches = store.findByName(keyword);
+        Product[] matches = repo.findByName(keyword);
         if (matches.length == 0) {
             System.out.println("Không tìm thấy hàng có tên chứa '" + keyword.strip() + "'");
             return;
@@ -198,7 +202,7 @@ public class MarketApp {
     }
 
     private void printReport() {
-        Product[] items = store.toArray();
+        Product[] items = repo.findAll();
         System.out.println("Hàng còn tồn:");
         for (Product item : items) {
             if (item.getQuantity() == 0) {
@@ -219,14 +223,14 @@ public class MarketApp {
     }
 
     private void printVatReport() {
-        for (String line : InventoryReport.vatLines(store.toArray())) {
+        for (String line : InventoryReport.vatLines(repo.findAll())) {
             System.out.println(line);
         }
     }
 
     private void printSalesRatings() {
         LocalDate today = today();
-        Product[] products = store.toArray();
+        Product[] products = repo.findAll();
         SaleEvaluable[] items = products;
         System.out.println("Mức bán ngày " + today.format(CONSOLE_DATE) + ":");
         for (int i = 0; i < items.length; i++) {
@@ -237,7 +241,7 @@ public class MarketApp {
 
     private void printStockReport() {
         System.out.println(stockReport.title());
-        for (String line : stockReport.lines(store.toArray())) {
+        for (String line : stockReport.lines(repo.findAll())) {
             System.out.println(line);
         }
     }
