@@ -1,5 +1,8 @@
 package com.minimarket;
 
+import com.minimarket.model.Crockery;
+import com.minimarket.model.Electronics;
+import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.model.ProductType;
@@ -27,10 +30,11 @@ public class MarketApp {
     private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
     public MarketApp() {
-        store.add(Product.food("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000"),
-                LocalDate.of(2026, 7, 15), LocalDate.of(2027, 1, 15)));
-        store.add(Product.crockery("C01", "Bát sứ Minh Long", 0, new BigDecimal("45000"), LocalDate.of(2026, 10, 1)));
-        store.add(Product.electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000")));
+        store.add(new Food("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000"),
+                LocalDate.of(2026, 7, 15), LocalDate.of(2027, 1, 15), "Vinamilk"));
+        store.add(new Crockery("C01", "Bát sứ Minh Long", 0, new BigDecimal("45000"),
+                "Minh Long", LocalDate.of(2026, 10, 1)));
+        store.add(new Electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"), 12, new BigDecimal("0.7")));
     }
 
     public void run() {
@@ -119,8 +123,12 @@ public class MarketApp {
         }
         String name = readLine("Tên hàng: ");
         int quantity = readInt("Số lượng: ", 0, Integer.MAX_VALUE);
-        BigDecimal unitPrice = readPrice("Đơn giá: ");
-        if (store.add(createProduct(code, name, quantity, unitPrice))) {
+        BigDecimal unitPrice = readDecimal("Đơn giá: ");
+        Product product = createProduct(code, name, quantity, unitPrice);
+        if (product instanceof Crockery crockery) {
+            crockery.validateImportDate(today());
+        }
+        if (store.add(product)) {
             System.out.println("Đã thêm " + code);
         } else {
             System.out.println("Mã đã tồn tại: " + code);
@@ -130,10 +138,13 @@ public class MarketApp {
     private Product createProduct(String code, String name, int quantity, BigDecimal unitPrice) {
         ProductType type = ProductCodes.typeOf(code);
         return switch (type) {
-            case FOOD -> Product.food(code, name, quantity, unitPrice,
-                    readDate("Ngày sản xuất (dd/MM/yyyy): "), readDate("Hạn dùng (dd/MM/yyyy): "));
-            case CROCKERY -> Product.crockery(code, name, quantity, unitPrice, readDate("Ngày nhập kho (dd/MM/yyyy): "));
-            case ELECTRONICS -> Product.electronics(code, name, quantity, unitPrice);
+            case FOOD -> new Food(code, name, quantity, unitPrice,
+                    readDate("Ngày sản xuất (dd/MM/yyyy): "), readDate("Hạn dùng (dd/MM/yyyy): "),
+                    readLine("Nhà cung cấp: "));
+            case CROCKERY -> new Crockery(code, name, quantity, unitPrice,
+                    readLine("Nhà sản xuất: "), readDate("Ngày nhập kho (dd/MM/yyyy): "));
+            case ELECTRONICS -> new Electronics(code, name, quantity, unitPrice,
+                    readInt("Bảo hành (tháng): ", 0, Integer.MAX_VALUE), readDecimal("Công suất (kW): "));
         };
     }
 
@@ -169,9 +180,13 @@ public class MarketApp {
 
     private String describe(Product product, LocalDate today) {
         StringBuilder line = new StringBuilder(product.toString());
-        appendDate(line, "NSX", product.getManufactureDate());
-        appendDate(line, "HSD", product.getExpiryDate());
-        appendDate(line, "Nhập kho", product.getImportDate());
+        if (product instanceof Food food) {
+            appendDate(line, "NSX", food.getManufactureDate());
+            appendDate(line, "HSD", food.getExpiryDate());
+        }
+        if (product instanceof Crockery crockery) {
+            appendDate(line, "Nhập kho", crockery.getImportDate());
+        }
         if (product.isExpired(today)) {
             line.append(" [HẾT HẠN]");
         }
@@ -179,9 +194,7 @@ public class MarketApp {
     }
 
     private void appendDate(StringBuilder line, String label, LocalDate date) {
-        if (date != null) {
-            line.append(" | ").append(label).append(": ").append(date.format(CONSOLE_DATE));
-        }
+        line.append(" | ").append(label).append(": ").append(date.format(CONSOLE_DATE));
     }
 
     private void printReport() {
@@ -206,13 +219,9 @@ public class MarketApp {
     }
 
     private void printVatReport() {
-        Product[] items = store.toArray();
-        for (Product item : items) {
-            System.out.println(item.getCode() + " | " + item.getName() + " | " + item.getType()
-                    + " | Thành tiền: " + item.inventoryValue().toPlainString()
-                    + " | VAT: " + ProductRules.vatAmount(item).toPlainString());
+        for (String line : InventoryReport.vatLines(store.toArray())) {
+            System.out.println(line);
         }
-        System.out.println("Tổng VAT: " + InventoryReport.totalVat(items).toPlainString());
     }
 
     private void printSalesRatings() {
@@ -257,7 +266,7 @@ public class MarketApp {
         }
     }
 
-    private BigDecimal readPrice(String prompt) {
+    private BigDecimal readDecimal(String prompt) {
         while (true) {
             String input = readLine(prompt);
             try {

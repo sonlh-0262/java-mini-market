@@ -1,8 +1,7 @@
 package com.minimarket.service;
 
+import com.minimarket.model.Crockery;
 import com.minimarket.model.Product;
-import com.minimarket.model.ProductType;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
@@ -12,24 +11,7 @@ public final class ProductRules {
     public static final String SLOW_SELLING = "bán chậm";
     public static final String NORMAL = "bình thường";
 
-    private static final BigDecimal FOOD_VAT = new BigDecimal("0.05");
-    private static final BigDecimal STANDARD_VAT = new BigDecimal("0.10");
-
     private ProductRules() {
-    }
-
-    public static BigDecimal vatRate(ProductType type) {
-        if (type == null) {
-            throw new IllegalArgumentException("Loại hàng không được để trống");
-        }
-        return switch (type) {
-            case FOOD -> FOOD_VAT;
-            case CROCKERY, ELECTRONICS -> STANDARD_VAT;
-        };
-    }
-
-    public static BigDecimal vatAmount(Product p) {
-        return p.vatAmount(vatRate(p.getType()));
     }
 
     public static String evaluateSales(Product p, LocalDate today) {
@@ -48,9 +30,8 @@ public final class ProductRules {
                 }
             }
             case CROCKERY -> {
-                LocalDate importDate = p.getImportDate();
-                if (p.getQuantity() > 50 && importDate != null
-                        && ChronoUnit.DAYS.between(importDate, today) > 10) {
+                LocalDate importDate = ((Crockery) p).getImportDate();
+                if (p.getQuantity() > 50 && ChronoUnit.DAYS.between(importDate, today) > 10) {
                     return SLOW_SELLING;
                 }
             }

@@ -2,6 +2,7 @@ package com.minimarket.service;
 
 import com.minimarket.model.Product;
 import java.math.BigDecimal;
+import java.util.Locale;
 
 public final class InventoryReport {
     public static final int LOW_STOCK_THRESHOLD = 10;
@@ -29,9 +30,28 @@ public final class InventoryReport {
     public static BigDecimal totalVat(Product[] items) {
         BigDecimal total = BigDecimal.ZERO;
         for (Product item : items) {
-            total = total.add(ProductRules.vatAmount(item));
+            total = total.add(item.vatAmount());
         }
         return total;
+    }
+
+    public static String[] vatLines(Product[] items) {
+        String[] lines = new String[items.length + 1];
+        for (int i = 0; i < items.length; i++) {
+            Product item = items[i];
+            lines[i] = item.getCode() + " | " + item.getType() + " | VAT " + percent(item.vatRate())
+                    + " | " + money(item.vatAmount());
+        }
+        lines[items.length] = "Tổng VAT: " + money(totalVat(items));
+        return lines;
+    }
+
+    private static String percent(BigDecimal rate) {
+        return rate.movePointRight(2).stripTrailingZeros().toPlainString() + "%";
+    }
+
+    private static String money(BigDecimal amount) {
+        return String.format(Locale.ROOT, "%,.0f", amount);
     }
 
     public static long totalQuantity(Product[] items) {

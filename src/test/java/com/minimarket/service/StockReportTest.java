@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.minimarket.TestProducts;
+import com.minimarket.model.Crockery;
+import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -24,12 +27,12 @@ class StockReportTest {
         report = new StockReport(Clock.fixed(TODAY_7AM_VN, StockReport.ZONE));
     }
 
-    private static Product bowl(LocalDate importDate) {
-        return Product.crockery("C01", "Bát sứ Minh Long", 60, new BigDecimal("45000"), importDate);
+    private static Crockery bowl(LocalDate importDate) {
+        return TestProducts.crockery("C01", "Bát sứ Minh Long", 60, new BigDecimal("45000"), importDate);
     }
 
-    private static Product milk(LocalDate expiryDate) {
-        return Product.food("F01", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), null, expiryDate);
+    private static Food milk(LocalDate expiryDate) {
+        return TestProducts.food("F01", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"), expiryDate);
     }
 
     @Test
@@ -80,8 +83,8 @@ class StockReportTest {
         Product[] items = {
             bowl(LocalDate.of(2026, 9, 1)),
             milk(LocalDate.of(2026, 10, 5)),
-            Product.food("F02", "Bánh mì", 5, new BigDecimal("15000"), null, LocalDate.of(2026, 10, 20)),
-            Product.electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"))
+            TestProducts.food("F02", "Bánh mì", 5, new BigDecimal("15000"), LocalDate.of(2026, 10, 20)),
+            TestProducts.electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"))
         };
 
         assertArrayEquals(new String[] {
@@ -92,12 +95,9 @@ class StockReportTest {
     }
 
     @Test
-    void rejectsMissingDatesAndNulls() {
-        Product kettle = Product.electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"));
-
-        assertThrows(IllegalArgumentException.class, () -> report.daysLeft(kettle));
-        assertThrows(IllegalArgumentException.class, () -> report.daysInStock(kettle));
+    void rejectsNulls() {
         assertThrows(IllegalArgumentException.class, () -> report.daysLeft(null));
+        assertThrows(IllegalArgumentException.class, () -> report.daysInStock(null));
         assertThrows(IllegalArgumentException.class, () -> new StockReport(null));
     }
 }

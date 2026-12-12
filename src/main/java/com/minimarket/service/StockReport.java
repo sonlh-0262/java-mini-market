@@ -1,5 +1,7 @@
 package com.minimarket.service;
 
+import com.minimarket.model.Crockery;
+import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -34,20 +36,14 @@ public class StockReport {
         return "BÁO CÁO HẠN DÙNG VÀ LƯU KHO - " + now().format(TITLE_TIME);
     }
 
-    public long daysLeft(Product product) {
-        LocalDate expiryDate = requireProduct(product).getExpiryDate();
-        if (expiryDate == null) {
-            throw new IllegalArgumentException("Hàng " + product.getCode() + " không có hạn dùng");
-        }
-        return ChronoUnit.DAYS.between(today(), expiryDate);
+    public long daysLeft(Food food) {
+        requireProduct(food);
+        return ChronoUnit.DAYS.between(today(), food.getExpiryDate());
     }
 
-    public long daysInStock(Product product) {
-        LocalDate importDate = requireProduct(product).getImportDate();
-        if (importDate == null) {
-            throw new IllegalArgumentException("Hàng " + product.getCode() + " không có ngày nhập kho");
-        }
-        return ChronoUnit.DAYS.between(importDate, today());
+    public long daysInStock(Crockery crockery) {
+        requireProduct(crockery);
+        return ChronoUnit.DAYS.between(crockery.getImportDate(), today());
     }
 
     public String[] lines(Product[] items) {
@@ -63,20 +59,19 @@ public class StockReport {
     }
 
     private String status(Product item) {
-        if (item.getExpiryDate() != null) {
-            long left = daysLeft(item);
+        if (item instanceof Food food) {
+            long left = daysLeft(food);
             return left < 0 ? "quá hạn " + (-left) + " ngày" : "còn hạn " + left + " ngày";
         }
-        if (item.getImportDate() != null) {
-            return "lưu kho " + daysInStock(item) + " ngày";
+        if (item instanceof Crockery crockery) {
+            return "lưu kho " + daysInStock(crockery) + " ngày";
         }
         return null;
     }
 
-    private static Product requireProduct(Product product) {
+    private static void requireProduct(Product product) {
         if (product == null) {
             throw new IllegalArgumentException("Hàng không được để trống");
         }
-        return product;
     }
 }

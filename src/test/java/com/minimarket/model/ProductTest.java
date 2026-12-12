@@ -2,10 +2,10 @@ package com.minimarket.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.minimarket.TestProducts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -13,9 +13,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ProductTest {
+    private static final LocalDate TODAY = TestProducts.TODAY;
 
     private static Product milk() {
-        return new Product("F01", "Fresh milk", 20, new BigDecimal("32000"));
+        return TestProducts.of("F01", "Fresh milk", 20, "32000");
+    }
+
+    private static Food food(LocalDate manufactureDate, LocalDate expiryDate) {
+        return new Food("F01", "Sữa tươi", 1, new BigDecimal("32000"), manufactureDate, expiryDate, "Vinamilk");
     }
 
     private static void assertAmount(String expected, BigDecimal actual) {
@@ -25,8 +30,8 @@ class ProductTest {
     @Test
     void inventoryValueMatchesM1Fixture() {
         Product milk = milk();
-        Product bowl = new Product("C01", "Ceramic bowl", new BigDecimal("45000"));
-        Product kettle = new Product("E01", "Electric kettle", 7, new BigDecimal("1500000"));
+        Product bowl = TestProducts.of("C01", "Ceramic bowl", 0, "45000");
+        Product kettle = TestProducts.of("E01", "Electric kettle", 7, "1500000");
 
         assertAmount("640000", milk.inventoryValue());
         assertAmount("0", bowl.inventoryValue());
@@ -37,130 +42,154 @@ class ProductTest {
 
     @Test
     void normalizesCode() {
-        Product product = new Product(" f01 ", "Fresh milk", 1, new BigDecimal("32000"));
+        Product product = TestProducts.of(" f01 ", "Fresh milk", 1, "32000");
 
         assertEquals("F01", product.getCode());
         assertEquals(milk(), product);
     }
 
     @Test
-    void typeFollowsCodePrefix() {
-        assertEquals(ProductType.FOOD, new Product(" f01 ", "Fresh milk", 1, new BigDecimal("1")).getType());
-        assertEquals(ProductType.CROCKERY, new Product("C01", "Ceramic bowl", 1, new BigDecimal("1")).getType());
-        assertEquals(ProductType.ELECTRONICS, new Product("E01", "Kettle", 1, new BigDecimal("1")).getType());
+    void subclassesSetTheirType() {
+        assertEquals(ProductType.FOOD, TestProducts.of(" f01 ", "Fresh milk", 1, "1").getType());
+        assertEquals(ProductType.CROCKERY, TestProducts.of("C01", "Ceramic bowl", 1, "1").getType());
+        assertEquals(ProductType.ELECTRONICS, TestProducts.of("E01", "Kettle", 1, "1").getType());
     }
 
     @Test
-    void factoriesSetTypeAndOnlyTheirOwnDate() {
-        LocalDate date = LocalDate.of(2026, 10, 12);
+    void subclassesKeepTheirOwnFields() {
+        LocalDate manufactureDate = LocalDate.of(2026, 9, 1);
+        LocalDate expiryDate = LocalDate.of(2026, 10, 5);
 
-        Product food = Product.food("F01", "Fresh milk", 1, new BigDecimal("1"), date, date);
-        Product crockery = Product.crockery("C01", "Ceramic bowl", 1, new BigDecimal("1"), date);
-        Product electronics = Product.electronics("E01", "Kettle", 1, new BigDecimal("1"));
+        Food food = new Food("F01", "Sữa tươi", 1, new BigDecimal("1"), manufactureDate, expiryDate, " Vinamilk ");
+        Crockery crockery = new Crockery("C01", "Bát sứ", 1, new BigDecimal("1"), " Minh Long ", TODAY);
+        Electronics electronics = new Electronics("E01", "Nồi cơm điện", 1, new BigDecimal("1"), 12,
+                new BigDecimal("0.7"));
 
-        assertEquals(ProductType.FOOD, food.getType());
-        assertEquals(date, food.getManufactureDate());
-        assertEquals(date, food.getExpiryDate());
-        assertNull(food.getImportDate());
-        assertEquals(ProductType.CROCKERY, crockery.getType());
-        assertEquals(date, crockery.getImportDate());
-        assertNull(crockery.getManufactureDate());
-        assertNull(crockery.getExpiryDate());
-        assertEquals(ProductType.ELECTRONICS, electronics.getType());
-        assertNull(electronics.getManufactureDate());
-        assertNull(electronics.getExpiryDate());
-        assertNull(electronics.getImportDate());
+        assertEquals(manufactureDate, food.getManufactureDate());
+        assertEquals(expiryDate, food.getExpiryDate());
+        assertEquals("Vinamilk", food.getSupplier());
+        assertEquals("Minh Long", crockery.getManufacturer());
+        assertEquals(TODAY, crockery.getImportDate());
+        assertEquals(12, electronics.getWarrantyMonths());
+        assertAmount("0.7", electronics.getPowerKw());
     }
 
     @Test
-    void factoriesRejectCodeOfOtherType() {
+    void subclassesRejectCodeOfOtherType() {
         int before = Product.getCreatedCount();
         BigDecimal price = new BigDecimal("1");
-        LocalDate date = LocalDate.of(2026, 10, 12);
 
-        assertThrows(IllegalArgumentException.class, () -> Product.food("E01", "Kettle", 1, price, date, date));
-        assertThrows(IllegalArgumentException.class, () -> Product.crockery("F01", "Milk", 1, price, date));
-        assertThrows(IllegalArgumentException.class, () -> Product.electronics("C01", "Bowl", 1, price));
+        assertThrows(IllegalArgumentException.class, () -> new Food("E01", "Kettle", 1, price, TODAY, TODAY, "NCC"));
+        assertThrows(IllegalArgumentException.class, () -> new Crockery("F01", "Milk", 1, price, "NSX", TODAY));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Electronics("C01", "Bowl", 1, price, 12, BigDecimal.ONE));
         assertEquals(before, Product.getCreatedCount());
     }
 
     @Test
     void collapsesWhitespaceInName() {
-        Product product = new Product("F01", "  Sữa   tươi \t Vinamilk ", 1, new BigDecimal("32000"));
+        Product product = TestProducts.of("F01", "  Sữa   tươi \t Vinamilk ", 1, "32000");
 
         assertEquals("Sữa tươi Vinamilk", product.getName());
     }
 
     @Test
-    void rejectsExpiryBeforeManufactureWithoutCounting() {
-        int before = Product.getCreatedCount();
+    void foodRejectsExpiryBeforeManufacture() {
+        assertThrows(IllegalArgumentException.class,
+                () -> food(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 8, 1)));
+    }
+
+    @Test
+    void foodRequiresDatesAndSupplier() {
         BigDecimal price = new BigDecimal("32000");
 
-        assertThrows(IllegalArgumentException.class, () -> Product.food("F01", "Sữa tươi", 1, price,
-                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 8, 1)));
-        assertEquals(before, Product.getCreatedCount());
+        assertThrows(IllegalArgumentException.class, () -> food(null, TODAY));
+        assertThrows(IllegalArgumentException.class, () -> food(TODAY, null));
+        assertThrows(IllegalArgumentException.class, () -> new Food("F01", "Sữa", 1, price, TODAY, TODAY, " "));
+        assertThrows(IllegalArgumentException.class, () -> new Food("F01", "Sữa", 1, price, TODAY, TODAY, null));
+    }
+
+    @Test
+    void crockeryRequiresManufacturerAndImportDate() {
+        BigDecimal price = new BigDecimal("45000");
+
+        assertThrows(IllegalArgumentException.class, () -> new Crockery("C01", "Bát", 1, price, " ", TODAY));
+        assertThrows(IllegalArgumentException.class, () -> new Crockery("C01", "Bát", 1, price, "Minh Long", null));
+    }
+
+    @Test
+    void crockeryImportDateMustNotBeAfterToday() {
+        Crockery bowl = TestProducts.crockery("C01", "Bát", 1, new BigDecimal("45000"), TODAY.plusDays(1));
+
+        assertThrows(IllegalArgumentException.class, () -> bowl.validateImportDate(TODAY));
+        TestProducts.crockery("C01", "Bát", 1, new BigDecimal("45000"), TODAY).validateImportDate(TODAY);
+    }
+
+    @Test
+    void electronicsRejectsNegativeWarrantyAndPower() {
+        BigDecimal price = new BigDecimal("1290000");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new Electronics("E01", "Nồi", 1, price, -1, new BigDecimal("0.7")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Electronics("E01", "Nồi", 1, price, 12, new BigDecimal("-0.1")));
+        assertThrows(IllegalArgumentException.class, () -> new Electronics("E01", "Nồi", 1, price, 12, null));
     }
 
     @Test
     void acceptsExpiryOnManufactureDate() {
         LocalDate date = LocalDate.of(2026, 9, 1);
 
-        Product food = Product.food("F01", "Sữa tươi", 1, new BigDecimal("32000"), date, date);
-
-        assertEquals(date, food.getExpiryDate());
+        assertEquals(date, food(date, date).getExpiryDate());
     }
 
     @Test
     void acceptsAlreadyExpiredFood() {
-        Product food = Product.food("F01", "Sữa tươi", 1, new BigDecimal("32000"),
-                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 1));
+        Food food = food(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 1));
 
-        assertTrue(food.isExpired(LocalDate.of(2026, 10, 12)));
+        assertTrue(food.isExpired(TODAY));
     }
 
     @Test
     void expiryDayItselfIsNotExpired() {
-        LocalDate today = LocalDate.of(2026, 10, 12);
-        Product food = Product.food("F01", "Sữa tươi", 1, new BigDecimal("32000"), today.minusDays(30), today);
+        Food food = food(TODAY.minusDays(30), TODAY);
 
-        assertFalse(food.isExpired(today));
-        assertTrue(food.isExpired(today.plusDays(1)));
+        assertFalse(food.isExpired(TODAY));
+        assertTrue(food.isExpired(TODAY.plusDays(1)));
     }
 
     @Test
     void productWithoutExpiryIsNeverExpired() {
-        Product kettle = Product.electronics("E01", "Kettle", 1, new BigDecimal("1"));
+        Product kettle = TestProducts.of("E01", "Kettle", 1, "1");
 
-        assertFalse(kettle.isExpired(LocalDate.of(2026, 10, 12)));
+        assertFalse(kettle.isExpired(TODAY));
         assertThrows(IllegalArgumentException.class, () -> kettle.isExpired(null));
+        assertThrows(IllegalArgumentException.class, () -> milk().isExpired(null));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"F1", "X01", "F001", "", "   "})
     void rejectsInvalidCode(String code) {
-        assertThrows(IllegalArgumentException.class,
-                () -> new Product(code, "Fresh milk", 1, new BigDecimal("32000")));
+        assertThrows(IllegalArgumentException.class, () -> foodWith(code));
     }
 
     @Test
     void rejectsInvalidFields() {
-        BigDecimal price = new BigDecimal("32000");
-
-        assertThrows(IllegalArgumentException.class, () -> new Product(null, "Fresh milk", 1, price));
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", " ", 1, price));
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", "Fresh milk", -1, price));
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", "Fresh milk", 1, BigDecimal.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", "Fresh milk", 1, new BigDecimal("-1")));
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", "Fresh milk", 1, null));
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", "Fresh milk", BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> foodWith(null));
+        assertThrows(IllegalArgumentException.class, () -> foodWith("F01", " ", 1, "32000"));
+        assertThrows(IllegalArgumentException.class, () -> foodWith("F01", "Fresh milk", -1, "32000"));
+        assertThrows(IllegalArgumentException.class, () -> foodWith("F01", "Fresh milk", 1, "0"));
+        assertThrows(IllegalArgumentException.class, () -> foodWith("F01", "Fresh milk", 1, "-1"));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Food("F01", "Fresh milk", 1, null, TODAY, TODAY, "Vinamilk"));
     }
 
     @Test
     void rejectedProductIsNotCounted() {
         int before = Product.getCreatedCount();
 
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", "Fresh milk", -1, new BigDecimal("32000")));
-        assertThrows(IllegalArgumentException.class, () -> new Product("F01", "Fresh milk", 1, BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> foodWith("F01", "Fresh milk", -1, "32000"));
+        assertThrows(IllegalArgumentException.class, () -> foodWith("F01", "Fresh milk", 1, "0"));
         assertEquals(before, Product.getCreatedCount());
 
         milk();
@@ -178,12 +207,24 @@ class ProductTest {
     }
 
     @Test
-    void vatAmountRoundsHalfUpPerLine() {
-        BigDecimal rate = new BigDecimal("0.05");
+    void vatRateBySubclass() {
+        assertAmount("0.05", TestProducts.of("F01", "Sữa", 1, "1").vatRate());
+        assertAmount("0.10", TestProducts.of("C01", "Bát", 1, "1").vatRate());
+        assertAmount("0.10", TestProducts.of("E01", "Nồi", 1, "1").vatRate());
+    }
 
-        assertAmount("1875", new Product("F02", "Rice bag", 3, new BigDecimal("12500.50")).vatAmount(rate));
-        assertAmount("1", new Product("F03", "Candy", 1, new BigDecimal("10")).vatAmount(rate));
-        assertAmount("32000", milk().vatAmount(rate));
+    @Test
+    void vatAmountUsesOwnRate() {
+        assertAmount("32000", milk().vatAmount());
+        assertAmount("1050000", TestProducts.of("E01", "Electric kettle", 7, "1500000").vatAmount());
+        assertAmount("0", TestProducts.of("C01", "Ceramic bowl", 0, "45000").vatAmount());
+    }
+
+    @Test
+    void vatAmountRoundsHalfUpPerLine() {
+        assertAmount("1875", TestProducts.of("F02", "Rice bag", 3, "12500.50").vatAmount());
+        assertAmount("1", TestProducts.of("F03", "Candy", 1, "10").vatAmount());
+        assertAmount("32000", milk().vatAmount(new BigDecimal("0.05")));
     }
 
     @Test
@@ -217,7 +258,7 @@ class ProductTest {
 
     @Test
     void restockRejectsOverflow() {
-        Product milk = new Product("F01", "Fresh milk", Integer.MAX_VALUE, new BigDecimal("32000"));
+        Product milk = TestProducts.of("F01", "Fresh milk", Integer.MAX_VALUE, "32000");
 
         assertThrows(IllegalArgumentException.class, () -> milk.restock(1));
         assertEquals(Integer.MAX_VALUE, milk.getQuantity());
@@ -234,5 +275,13 @@ class ProductTest {
         milk.restock(5, new BigDecimal("35000"));
         assertEquals(30, milk.getQuantity());
         assertAmount("1050000", milk.inventoryValue());
+    }
+
+    private static Product foodWith(String code) {
+        return foodWith(code, "Fresh milk", 1, "32000");
+    }
+
+    private static Product foodWith(String code, String name, int quantity, String unitPrice) {
+        return new Food(code, name, quantity, new BigDecimal(unitPrice), TODAY, TODAY, "Vinamilk");
     }
 }

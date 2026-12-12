@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.minimarket.TestProducts;
 import com.minimarket.model.Product;
-import java.math.BigDecimal;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,9 +21,9 @@ class ProductStoreTest {
     @BeforeEach
     void loadM1MenuFixture() {
         store = new ProductStore();
-        store.add(new Product("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000")));
-        store.add(new Product("C01", "Bát sứ Minh Long", 0, new BigDecimal("45000")));
-        store.add(new Product("E01", "Nồi cơm điện", 7, new BigDecimal("1500000")));
+        store.add(TestProducts.of("F01", "Sữa tươi Vinamilk", 20, "32000"));
+        store.add(TestProducts.of("C01", "Bát sứ Minh Long", 0, "45000"));
+        store.add(TestProducts.of("E01", "Nồi cơm điện", 7, "1500000"));
     }
 
     @Test
@@ -38,7 +38,7 @@ class ProductStoreTest {
 
     @Test
     void addsNewProduct() {
-        assertTrue(store.add(new Product("F02", "Bánh mì", 5, new BigDecimal("15000"))));
+        assertTrue(store.add(TestProducts.of("F02", "Bánh mì", 5, "15000")));
 
         assertEquals(4, store.size());
         assertEquals("F02", store.findByCode("F02").getCode());
@@ -47,7 +47,7 @@ class ProductStoreTest {
     @ParameterizedTest
     @ValueSource(strings = {"F01", "f01", " f01 "})
     void rejectsDuplicateCodeAfterNormalization(String code) {
-        Product duplicate = new Product(code, "Sữa chua", 1, new BigDecimal("10000"));
+        Product duplicate = TestProducts.of(code, "Sữa chua", 1, "10000");
 
         assertFalse(store.add(duplicate));
         assertEquals(3, store.size());
@@ -66,8 +66,7 @@ class ProductStoreTest {
         assertEquals(ProductStore.INITIAL_CAPACITY, growing.capacity());
 
         for (int i = 1; i <= 10; i++) {
-            assertTrue(growing.add(new Product(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1,
-                    new BigDecimal("1000"))));
+            assertTrue(growing.add(TestProducts.of(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1, "1000")));
         }
 
         assertEquals(10, growing.size());
@@ -80,10 +79,10 @@ class ProductStoreTest {
     void duplicateDoesNotGrowStore() {
         ProductStore fresh = new ProductStore();
         for (int i = 1; i <= ProductStore.INITIAL_CAPACITY; i++) {
-            fresh.add(new Product(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1, new BigDecimal("1000")));
+            fresh.add(TestProducts.of(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1, "1000"));
         }
 
-        assertFalse(fresh.add(new Product("f01", "Trùng", 1, new BigDecimal("1000"))));
+        assertFalse(fresh.add(TestProducts.of("f01", "Trùng", 1, "1000")));
         assertEquals(ProductStore.INITIAL_CAPACITY, fresh.size());
         assertEquals(ProductStore.INITIAL_CAPACITY, fresh.capacity());
     }
@@ -109,7 +108,7 @@ class ProductStoreTest {
     void removeThenAddReusesFreedSlot() {
         store.remove("C01");
 
-        assertTrue(store.add(new Product("C01", "Bát mới", 1, new BigDecimal("1000"))));
+        assertTrue(store.add(TestProducts.of("C01", "Bát mới", 1, "1000")));
         assertCodes(store.toArray(), "F01", "E01", "C01");
     }
 
@@ -132,7 +131,7 @@ class ProductStoreTest {
         ProductStore fresh = new ProductStore();
         String[] codes = {"F03", "E02", "C02", "F01", "E01", "C03", "F02", "C01", "E03", "F04"};
         for (String code : codes) {
-            assertTrue(fresh.add(new Product(code, "Hàng " + code, 1, new BigDecimal("1000"))));
+            assertTrue(fresh.add(TestProducts.of(code, "Hàng " + code, 1, "1000")));
         }
 
         assertTrue(fresh.remove("C03"));
@@ -178,9 +177,9 @@ class ProductStoreTest {
     void newStoreKeepsTwoProductsAfterLowercaseDuplicate() {
         ProductStore fresh = new ProductStore();
 
-        assertTrue(fresh.add(new Product("F01", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"))));
-        assertTrue(fresh.add(new Product("C01", "Bát sứ Minh Long", 60, new BigDecimal("45000"))));
-        assertFalse(fresh.add(new Product("f01", "Sữa chua", 5, new BigDecimal("10000"))));
+        assertTrue(fresh.add(TestProducts.of("F01", "Sữa tươi Vinamilk", 12, "32000")));
+        assertTrue(fresh.add(TestProducts.of("C01", "Bát sứ Minh Long", 60, "45000")));
+        assertFalse(fresh.add(TestProducts.of("f01", "Sữa chua", 5, "10000")));
 
         Product[] items = fresh.toArray();
         assertEquals(2, items.length);
@@ -199,7 +198,7 @@ class ProductStoreTest {
 
     @Test
     void findByNameReturnsAllMatchesInOrder() {
-        store.add(new Product("F02", "Sữa chua", 5, new BigDecimal("10000")));
+        store.add(TestProducts.of("F02", "Sữa chua", 5, "10000"));
 
         Product[] matches = store.findByName("sữa");
 
