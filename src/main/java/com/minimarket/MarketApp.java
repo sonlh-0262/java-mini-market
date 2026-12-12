@@ -179,7 +179,7 @@ public class MarketApp {
     }
 
     private String describe(Product product, LocalDate today) {
-        StringBuilder line = new StringBuilder(product.toString());
+        StringBuilder line = new StringBuilder(product.display());
         if (product instanceof Food food) {
             appendDate(line, "NSX", food.getManufactureDate());
             appendDate(line, "HSD", food.getExpiryDate());
@@ -204,7 +204,7 @@ public class MarketApp {
             if (item.getQuantity() == 0) {
                 continue;
             }
-            System.out.println("- " + item);
+            System.out.println("- " + item.display());
         }
         System.out.println("Tổng số lượng: " + InventoryReport.totalQuantity(items));
         System.out.println("Tổng giá trị: " + InventoryReport.totalInventoryValue(items).toPlainString());

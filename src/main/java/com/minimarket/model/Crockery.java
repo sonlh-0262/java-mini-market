@@ -2,8 +2,9 @@ package com.minimarket.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
-public class Crockery extends Product {
+public final class Crockery extends Product {
     private static final BigDecimal VAT_RATE = new BigDecimal("0.10");
 
     private final String manufacturer;
@@ -36,5 +37,16 @@ public class Crockery extends Product {
     @Override
     public BigDecimal vatRate() {
         return VAT_RATE;
+    }
+
+    @Override
+    public String evaluateSale(LocalDate today) {
+        long days = ChronoUnit.DAYS.between(importDate, requireToday(today));
+        return getQuantity() > 50 && days > 10 ? SLOW_SELLING : NORMAL;
+    }
+
+    @Override
+    protected String extraInfo() {
+        return "Nhập kho " + importDate;
     }
 }

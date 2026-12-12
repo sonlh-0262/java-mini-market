@@ -3,8 +3,14 @@ package com.minimarket.model;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Locale;
 
-public abstract class Product {
+public abstract sealed class Product permits Food, Crockery, Electronics {
+    public static final String SELLS_WELL = "bán được";
+    public static final String HARD_TO_SELL = "khó bán";
+    public static final String SLOW_SELLING = "bán chậm";
+    public static final String NORMAL = "bình thường";
+
     private static int createdCount;
 
     private final String code;
@@ -27,6 +33,8 @@ public abstract class Product {
     }
 
     public abstract BigDecimal vatRate();
+
+    public abstract String evaluateSale(LocalDate today);
 
     public final String getCode() {
         return code;
@@ -84,33 +92,46 @@ public abstract class Product {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 
-    public BigDecimal vatAmount() {
+    public final BigDecimal vatAmount() {
         return vatAmount(vatRate());
     }
 
-    public BigDecimal vatAmount(BigDecimal rate) {
+    public final BigDecimal vatAmount(BigDecimal rate) {
         return inventoryValue().multiply(rate).setScale(0, RoundingMode.HALF_UP);
+    }
+
+    public final String reportLine(LocalDate today) {
+        return String.format(Locale.ROOT, "%-4s %-22s %5d %,12.0f  %-12s %s",
+                code, name, quantity, vatAmount(), evaluateSale(today), extraInfo()).stripTrailing();
+    }
+
+    protected String extraInfo() {
+        return "";
     }
 
     public ProductSummary toSummary() {
         return new ProductSummary(code, name, inventoryValue());
     }
 
+    public String display() {
+        return code + " | " + name + " | Qty: " + quantity
+                + " | Unit price: " + unitPrice.toPlainString()
+                + " | Value: " + inventoryValue().toPlainString();
+    }
+
     @Override
-    public boolean equals(Object o) {
+    public final boolean equals(Object o) {
         return o instanceof Product other && code.equals(other.code);
     }
 
     @Override
-    public int hashCode() {
+    public final int hashCode() {
         return code.hashCode();
     }
 
     @Override
     public String toString() {
-        return code + " | " + name + " | Qty: " + quantity
-                + " | Unit price: " + unitPrice.toPlainString()
-                + " | Value: " + inventoryValue().toPlainString();
+        return getClass().getSimpleName() + "[" + code + "]";
     }
 
     protected static LocalDate requireToday(LocalDate today) {

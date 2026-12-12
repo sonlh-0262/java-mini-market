@@ -3,7 +3,7 @@ package com.minimarket.model;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-public class Food extends Product {
+public final class Food extends Product {
     private static final BigDecimal VAT_RATE = new BigDecimal("0.05");
 
     private final LocalDate manufactureDate;
@@ -44,5 +44,15 @@ public class Food extends Product {
     @Override
     public boolean isExpired(LocalDate today) {
         return expiryDate.isBefore(requireToday(today));
+    }
+
+    @Override
+    public String evaluateSale(LocalDate today) {
+        return getQuantity() > 0 && isExpired(today) ? HARD_TO_SELL : NORMAL;
+    }
+
+    @Override
+    protected String extraInfo() {
+        return "HSD " + expiryDate;
     }
 }

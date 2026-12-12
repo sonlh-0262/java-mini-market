@@ -1,7 +1,11 @@
 package com.minimarket.service;
 
+import com.minimarket.model.Crockery;
+import com.minimarket.model.Electronics;
+import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Locale;
 
 public final class InventoryReport {
@@ -43,6 +47,23 @@ public final class InventoryReport {
                     + " | " + money(item.vatAmount());
         }
         lines[items.length] = "Tổng VAT: " + money(totalVat(items));
+        return lines;
+    }
+
+    public static String describe(Product p) {
+        return switch (p) {
+            case Food f -> "Thực phẩm, HSD " + f.getExpiryDate();
+            case Crockery c -> "Sành sứ của " + c.getManufacturer();
+            case Electronics e when e.getWarrantyMonths() >= 24 -> "Điện máy, bảo hành dài";
+            case Electronics e -> "Điện máy";
+        };
+    }
+
+    public static String[] reportLines(Product[] items, LocalDate today) {
+        String[] lines = new String[items.length];
+        for (int i = 0; i < items.length; i++) {
+            lines[i] = items[i].reportLine(today);
+        }
         return lines;
     }
 

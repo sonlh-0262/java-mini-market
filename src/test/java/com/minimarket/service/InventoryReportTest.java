@@ -3,10 +3,15 @@ package com.minimarket.service;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.TestProducts;
+import com.minimarket.model.Crockery;
+import com.minimarket.model.Electronics;
+import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.math.RoundingMode;
 import org.junit.jupiter.api.Test;
 
@@ -76,6 +81,45 @@ class InventoryReportTest {
             "E01 | ELECTRONICS | VAT 10% | 258,000",
             "Tổng VAT: 547,200"
         }, InventoryReport.vatLines(items));
+    }
+
+    @Test
+    void reportLinesUseOneFormatForEveryType() {
+        LocalDate today = LocalDate.of(2026, 10, 12);
+        Product[] items = {
+            new Food("F01", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"),
+                    LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 5), "Vinamilk"),
+            new Crockery("C01", "Bát sứ Minh Long", 60, new BigDecimal("45000"), "Minh Long", LocalDate.of(2026, 9, 1)),
+            new Electronics("E01", "Nồi cơm điện", 2, new BigDecimal("1290000"), 12, new BigDecimal("0.7"))
+        };
+        String[] labels = {"khó bán", "bán chậm", "bán được"};
+        String[] amounts = {"19,200", "270,000", "258,000"};
+
+        String[] lines = InventoryReport.reportLines(items, today);
+
+        assertEquals(3, lines.length);
+        for (int i = 0; i < lines.length; i++) {
+            assertTrue(lines[i].startsWith(items[i].getCode() + " "), lines[i]);
+            assertEquals(lines[0].indexOf(labels[0]), lines[i].indexOf(labels[i]), lines[i]);
+            assertEquals(lines[0].indexOf(amounts[0]) + amounts[0].length(),
+                    lines[i].indexOf(amounts[i]) + amounts[i].length(), lines[i]);
+        }
+        assertTrue(lines[0].endsWith("HSD 2026-10-05"), lines[0]);
+        assertTrue(lines[1].endsWith("Nhập kho 2026-09-01"), lines[1]);
+        assertTrue(lines[2].endsWith("BH 12 tháng, 0.7 kW"), lines[2]);
+    }
+
+    @Test
+    void describeUsesSwitchPatternWithWarrantyGuard() {
+        BigDecimal price = new BigDecimal("1000");
+
+        assertEquals("Thực phẩm, HSD 2026-10-05", InventoryReport.describe(new Food("F01", "Sữa", 1, price,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 5), "Vinamilk")));
+        assertEquals("Sành sứ của Minh Long", InventoryReport.describe(TestProducts.of("C01", "Bát", 1, "1000")));
+        assertEquals("Điện máy, bảo hành dài", InventoryReport.describe(
+                new Electronics("E01", "Tủ lạnh", 1, price, 24, BigDecimal.ONE)));
+        assertEquals("Điện máy", InventoryReport.describe(
+                new Electronics("E02", "Quạt", 1, price, 23, BigDecimal.ONE)));
     }
 
     @Test

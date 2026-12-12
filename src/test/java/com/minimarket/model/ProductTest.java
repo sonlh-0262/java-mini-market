@@ -2,12 +2,15 @@ package com.minimarket.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.TestProducts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -84,6 +87,36 @@ class ProductTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new Electronics("C01", "Bowl", 1, price, 12, BigDecimal.ONE));
         assertEquals(before, Product.getCreatedCount());
+    }
+
+    @Test
+    void toStringShowsClassAndCode() {
+        assertEquals("Food[F01]", TestProducts.of(" f01 ", "Sữa", 1, "1").toString());
+        assertEquals("Crockery[C01]", TestProducts.of("C01", "Bát", 1, "1").toString());
+        assertEquals("Electronics[E01]", TestProducts.of("E01", "Nồi", 1, "1").toString());
+    }
+
+    @Test
+    void equalProductsHaveSameHashCode() {
+        Product existing = milk();
+        Product sameCode = TestProducts.of("f01", "Sữa chua", 5, "10000");
+
+        assertEquals(existing, sameCode);
+        assertEquals(sameCode, existing);
+        assertEquals(existing.hashCode(), sameCode.hashCode());
+        assertNotEquals(existing, TestProducts.of("F02", "Fresh milk", 20, "32000"));
+    }
+
+    @Test
+    void hashSetKeepsOneProductPerCode() {
+        Set<Product> products = new HashSet<>();
+
+        products.add(milk());
+        products.add(TestProducts.of("f01", "Sữa chua", 5, "10000"));
+        products.add(TestProducts.of("C01", "Bát sứ", 60, "45000"));
+        products.add(TestProducts.of("E01", "Nồi cơm điện", 2, "1290000"));
+
+        assertEquals(3, products.size());
     }
 
     @Test

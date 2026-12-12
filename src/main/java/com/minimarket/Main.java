@@ -84,6 +84,14 @@ public class Main {
         for (String line : InventoryReport.vatLines(store.toArray())) {
             System.out.println(line);
         }
+        for (String line : InventoryReport.reportLines(store.toArray(), DEMO_TODAY)) {
+            System.out.println(line);
+        }
+        for (Product product : store.toArray()) {
+            System.out.println(product + " - " + InventoryReport.describe(product));
+        }
+        Product sameCode = sample("f01", "Sữa chua", 1, new BigDecimal("10000"));
+        System.out.println(sameCode.equals(store.findByCode("F01")));
     }
 
     private static void addAndReport(ProductStore store, String rawCode, String name, int quantity, String unitPrice) {
@@ -105,7 +113,7 @@ public class Main {
 
     private static void printAll(ProductStore store) {
         for (Product product : store.toArray()) {
-            System.out.println(product);
+            System.out.println(product.display());
         }
     }
 }

@@ -1,8 +1,9 @@
 package com.minimarket.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
-public class Electronics extends Product {
+public final class Electronics extends Product {
     private static final BigDecimal VAT_RATE = new BigDecimal("0.10");
 
     private final int warrantyMonths;
@@ -32,5 +33,16 @@ public class Electronics extends Product {
     @Override
     public BigDecimal vatRate() {
         return VAT_RATE;
+    }
+
+    @Override
+    public String evaluateSale(LocalDate today) {
+        requireToday(today);
+        return getQuantity() < 3 ? SELLS_WELL : NORMAL;
+    }
+
+    @Override
+    protected String extraInfo() {
+        return "BH " + warrantyMonths + " tháng, " + powerKw.toPlainString() + " kW";
     }
 }
