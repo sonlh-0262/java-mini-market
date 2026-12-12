@@ -23,6 +23,16 @@ public final class TestProducts {
         };
     }
 
+    public static Product[] m2Collections() {
+        return new Product[] {
+            food("F01", "Sữa tươi", 10, new BigDecimal("30000"), LocalDate.of(2026, 10, 20)),
+            food("F02", "Bánh mì", 5, new BigDecimal("15000"), LocalDate.of(2026, 10, 1)),
+            crockery("C01", "Bộ chén sứ", 60, new BigDecimal("120000"), LocalDate.of(2026, 9, 20)),
+            electronics("E01", "Nồi cơm điện", 2, new BigDecimal("1500000")),
+            electronics("E02", "Quạt điện", 8, new BigDecimal("450000"))
+        };
+    }
+
     public static Food food(String code, String name, int quantity, BigDecimal unitPrice, LocalDate expiryDate) {
         return new Food(code, name, quantity, unitPrice, expiryDate.minusMonths(1), expiryDate, "Vinamilk");
     }

@@ -5,7 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Locale;
 
-public abstract sealed class Product permits Food, Crockery, Electronics {
+public abstract sealed class Product implements Taxable, SaleEvaluable permits Food, Crockery, Electronics {
     public static final String SELLS_WELL = "bán được";
     public static final String HARD_TO_SELL = "khó bán";
     public static final String SLOW_SELLING = "bán chậm";
@@ -31,10 +31,6 @@ public abstract sealed class Product permits Food, Crockery, Electronics {
     public static int getCreatedCount() {
         return createdCount;
     }
-
-    public abstract BigDecimal vatRate();
-
-    public abstract String evaluateSale(LocalDate today);
 
     public final String getCode() {
         return code;
@@ -92,8 +88,9 @@ public abstract sealed class Product permits Food, Crockery, Electronics {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 
-    public final BigDecimal vatAmount() {
-        return vatAmount(vatRate());
+    @Override
+    public BigDecimal taxableValue() {
+        return inventoryValue();
     }
 
     public final BigDecimal vatAmount(BigDecimal rate) {

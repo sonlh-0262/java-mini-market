@@ -84,6 +84,18 @@ class InventoryReportTest {
     }
 
     @Test
+    void vatLinesMatchM2CollectionsFixture() {
+        assertArrayEquals(new String[] {
+            "F01 | FOOD | VAT 5% | 15,000",
+            "F02 | FOOD | VAT 5% | 3,750",
+            "C01 | CROCKERY | VAT 10% | 720,000",
+            "E01 | ELECTRONICS | VAT 10% | 300,000",
+            "E02 | ELECTRONICS | VAT 10% | 360,000",
+            "Tổng VAT: 1,398,750"
+        }, InventoryReport.vatLines(TestProducts.m2Collections()));
+    }
+
+    @Test
     void reportLinesUseOneFormatForEveryType() {
         LocalDate today = LocalDate.of(2026, 10, 12);
         Product[] items = {

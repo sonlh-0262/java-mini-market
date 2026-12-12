@@ -6,9 +6,9 @@ import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.model.ProductType;
+import com.minimarket.model.SaleEvaluable;
 import com.minimarket.repository.ProductStore;
 import com.minimarket.service.InventoryReport;
-import com.minimarket.service.ProductRules;
 import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -62,7 +62,7 @@ public class MarketApp {
                 3. Tìm theo mã
                 4. Báo cáo tồn kho
                 5. Báo cáo VAT
-                6. Đánh giá mức bán
+                6. Báo cáo mức bán
                 7. Tìm theo tên
                 8. Báo cáo hạn dùng và lưu kho
                 0. Thoát""");
@@ -226,10 +226,12 @@ public class MarketApp {
 
     private void printSalesRatings() {
         LocalDate today = today();
+        Product[] products = store.toArray();
+        SaleEvaluable[] items = products;
         System.out.println("Mức bán ngày " + today.format(CONSOLE_DATE) + ":");
-        for (Product item : store.toArray()) {
-            System.out.println(item.getCode() + " | " + item.getName() + " | "
-                    + ProductRules.evaluateSales(item, today));
+        for (int i = 0; i < items.length; i++) {
+            System.out.println(products[i].getCode() + " | " + products[i].getName() + " | "
+                    + items[i].evaluateSale(today));
         }
     }
 

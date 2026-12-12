@@ -5,6 +5,7 @@ import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
+import com.minimarket.model.SaleEvaluable;
 import com.minimarket.repository.ProductStore;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.StockReport;
@@ -23,6 +24,7 @@ public class Main {
             case "sort-demo" -> runSortDemo();
             case "report-demo" -> runReportDemo();
             case "inheritance-demo" -> runInheritanceDemo();
+            case "interface-demo" -> runInterfaceDemo();
             default -> new MarketApp().run();
         }
     }
@@ -92,6 +94,31 @@ public class Main {
         }
         Product sameCode = sample("f01", "Sữa chua", 1, new BigDecimal("10000"));
         System.out.println(sameCode.equals(store.findByCode("F01")));
+    }
+
+    private static void runInterfaceDemo() {
+        Product[] products = {
+            new Food("F01", "Sữa tươi", 10, new BigDecimal("30000"),
+                    LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 20), "Vinamilk"),
+            new Food("F02", "Bánh mì", 5, new BigDecimal("15000"),
+                    LocalDate.of(2026, 9, 25), LocalDate.of(2026, 10, 1), "Kinh Đô"),
+            new Crockery("C01", "Bộ chén sứ", 60, new BigDecimal("120000"), "Minh Long", LocalDate.of(2026, 9, 20)),
+            new Electronics("E01", "Nồi cơm điện", 2, new BigDecimal("1500000"), 12, new BigDecimal("0.7")),
+            new Electronics("E02", "Quạt điện", 8, new BigDecimal("450000"), 12, new BigDecimal("0.05"))
+        };
+        for (String line : InventoryReport.vatLines(products)) {
+            System.out.println(line);
+        }
+        printSaleReport(products, DEMO_TODAY);
+        printSaleReport(products, LocalDate.of(2026, 10, 25));
+    }
+
+    private static void printSaleReport(Product[] products, LocalDate today) {
+        SaleEvaluable[] items = products;
+        System.out.println("Mức bán ngày " + today + ":");
+        for (int i = 0; i < items.length; i++) {
+            System.out.println(products[i].getCode() + " → " + items[i].evaluateSale(today));
+        }
     }
 
     private static void addAndReport(ProductStore store, String rawCode, String name, int quantity, String unitPrice) {

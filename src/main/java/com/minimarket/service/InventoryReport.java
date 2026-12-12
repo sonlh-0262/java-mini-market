@@ -4,6 +4,7 @@ import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
 import com.minimarket.model.Product;
+import com.minimarket.model.Taxable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Locale;
@@ -32,11 +33,7 @@ public final class InventoryReport {
     }
 
     public static BigDecimal totalVat(Product[] items) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (Product item : items) {
-            total = total.add(item.vatAmount());
-        }
-        return total;
+        return Taxable.totalVat(items);
     }
 
     public static String[] vatLines(Product[] items) {
@@ -46,7 +43,7 @@ public final class InventoryReport {
             lines[i] = item.getCode() + " | " + item.getType() + " | VAT " + percent(item.vatRate())
                     + " | " + money(item.vatAmount());
         }
-        lines[items.length] = "Tổng VAT: " + money(totalVat(items));
+        lines[items.length] = "Tổng VAT: " + money(Taxable.totalVat(items));
         return lines;
     }
 
