@@ -198,6 +198,8 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 cd demos
 javac StockCounter.java UnsafeStockCounter.java StockRaceDemo.java && java StockRaceDemo
 javac StockCounter.java StockCounters.java StockSaleDemo.java && java StockSaleDemo
+javac Ledger.java StockLedger.java UnsafeStockLedger.java StockLedgerDemo.java && java StockLedgerDemo
+javac LockOrderDemo.java && java LockOrderDemo
 ```
 
 ### Bài 2 — Race condition when importing stock
@@ -215,3 +217,13 @@ javac StockCounter.java StockCounters.java StockSaleDemo.java && java StockSaleD
 - `StockSaleDemo`: stock 100, `quay-1` and `quay-2` each ask for 60. Successful sales are counted with an `AtomicInteger` read after `join`. Output: one counter prints `Không đủ hàng`, `Thành công: 1`, `Tồn cuối: 40`, `nhập=0, xuất=1`. Which counter wins is not fixed.
 - `StockCounters` keeps `importCount` and `exportCount` under two separate locks (`importLock`, `exportLock`) because the two counts have no shared rule.
 - `StockSaleTest`: exactly 1 success, final stock 40, counters 0/1; `removeStock(0)`, `removeStock(-1)` throw `IllegalArgumentException` and `removeStock(101)` returns `false`, with the stock unchanged.
+
+### Bài 5 — Concurrent load test with virtual threads (B2)
+
+- `StockLedger` (separate from the Mini Project store, no second stock source in `src/main`) keeps `ConcurrentHashMap<String, Integer>`. `add` uses `merge(code, amount, Math::addExact)`; `remove` uses `computeIfPresent` to check and subtract in one atomic step, returns `true`/`false`, and never removes the key (stock can reach 0). Both reject `amount <= 0`.
+- `UnsafeStockLedger` does the same with `get` then `put`; an optional `afterRead` hook runs between the read and the write.
+- `StockLedgerDemo`: stock 100, 5000 tasks `add(1)` and 5000 tasks `remove(1)` on `Executors.newVirtualThreadPerTaskExecutor()`; every `Future` is kept and `get()`, then it counts successful imports, successful exports and rejected exports and checks `final = 100 + imports − exports`, `final >= 0`.
+- Runs on this machine: `StockLedger` → imports 5000, exports 5000, rejected 0, final 100, invariant holds. UNSAFE five runs → final `89`, `32`, `153`, `35`, `101`, invariant broken each time. UNSAFE is not required to fail on every run.
+- Controlled test, no `sleep`: in `StockLedgerTest` the UNSAFE hook is a `CyclicBarrier(2)`, so both workers read before either writes: two `add(1)` from 100 give 101 (lost update) and two `remove(1)` from 1 both return `true` (the last item is sold twice). The same two workers on `StockLedger`, started together with a `CountDownLatch`, give 102 and exactly one sale.
+- `LockOrderDemo`: `worker-1` locks A→B and `worker-2` locks B→A (`ReentrantLock.lockInterruptibly`). A `CountDownLatch` makes both hold their first lock before asking for the second, so the deadlock always forms. Each thread is joined with a 1 second timeout, then `ThreadMXBean.findDeadlockedThreads()` gives the wait-for graph (`worker-1 chờ … do worker-2 giữ`, `worker-2 chờ … do worker-1 giữ`), then both threads are interrupted so the test never hangs. The proof is the thread dump, not the run time. With the same order A→B for both, the latch only waits for the thread itself (count 1), and there is no deadlock.
+- This lab shows per-key synchronization; it does not show that virtual threads make CPU-bound work faster.
