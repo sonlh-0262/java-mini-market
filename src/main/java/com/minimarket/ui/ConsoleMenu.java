@@ -45,7 +45,7 @@ public class ConsoleMenu {
         do {
             printMenu();
             try {
-                choice = readInt("Chọn: ", Integer.MIN_VALUE, Integer.MAX_VALUE);
+                choice = readInt("Chọn: ");
                 handle(choice);
             } catch (IllegalArgumentException | IllegalStateException e) {
                 System.out.println("Lỗi: " + e.getMessage());
@@ -133,7 +133,7 @@ public class ConsoleMenu {
             return;
         }
         String name = readLine("Tên hàng: ");
-        int quantity = readInt("Số lượng: ", 0, Integer.MAX_VALUE);
+        int quantity = readInt("Số lượng: ");
         BigDecimal unitPrice = readDecimal("Đơn giá: ");
         Product product = createProduct(code, name, quantity, unitPrice);
         if (product instanceof Crockery crockery) {
@@ -163,7 +163,7 @@ public class ConsoleMenu {
             case CROCKERY -> new Crockery(code, name, quantity, unitPrice,
                     readLine("Nhà sản xuất: "), readDate("Ngày nhập kho (dd/MM/yyyy): "));
             case ELECTRONICS -> new Electronics(code, name, quantity, unitPrice,
-                    readInt("Bảo hành (tháng): ", 0, Integer.MAX_VALUE), readDecimal("Công suất (kW): "));
+                    readInt("Bảo hành (tháng): "), readDecimal("Công suất (kW): "));
         };
     }
 
@@ -255,10 +255,11 @@ public class ConsoleMenu {
                 1. Sắp hết
                 2. Hết hạn
                 3. Điện máy sắp hết""");
-        Predicate<Product> condition = switch (readInt("Chọn bộ lọc: ", 1, 3)) {
+        Predicate<Product> condition = switch (readInt("Chọn bộ lọc: ")) {
             case 1 -> ProductFilters.LOW_STOCK;
             case 2 -> ProductFilters.expired(today());
-            default -> ProductFilters.ELECTRONICS.and(ProductFilters.LOW_STOCK);
+            case 3 -> ProductFilters.ELECTRONICS.and(ProductFilters.LOW_STOCK);
+            default -> throw new IllegalArgumentException("Bộ lọc không hợp lệ");
         };
         List<Product> matches = CollectionUtils.filter(repo.findAll(), condition);
         if (matches.isEmpty()) {
@@ -290,19 +291,13 @@ public class ConsoleMenu {
         return sc.nextLine();
     }
 
-    private int readInt(String prompt, int min, int max) {
+    private int readInt(String prompt) {
         while (true) {
-            System.out.print(prompt);
-            if (sc.hasNextInt()) {
-                int value = sc.nextInt();
-                sc.nextLine();
-                if (value >= min && value <= max) {
-                    return value;
-                }
-                System.out.println("Vui lòng nhập số từ " + min + " đến " + max);
-            } else {
-                String wrong = sc.nextLine();
-                System.out.println("'" + wrong + "' không phải số nguyên");
+            String input = readLine(prompt).strip();
+            try {
+                return Integer.parseInt(input);
+            } catch (NumberFormatException e) {
+                System.out.println("'" + input + "' không phải số nguyên");
             }
         }
     }

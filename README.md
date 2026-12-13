@@ -144,3 +144,13 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 - Menu option 10 `Thống kê` prints `InventoryStats.lines(...)` with the menu's today.
 - `stats-demo` on M2-collections with today 2026-10-12: `{Crockery=7200000, Electronics=6600000, Food=375000}`, `{bán chậm=1, bán được=1, bình thường=2, khó bán=1}`, top 3 `C01, E02, E01`, total VAT `1,398,750`.
 - `InventoryStatsTest` checks each Stream result against a plain loop on the same fixture with `BigDecimal.compareTo`.
+
+## Bài 8 — Handle Exceptions
+
+### Bài 1 — Menu does not stop on invalid input
+
+- `ConsoleMenu.readInt(prompt)` reads a line and parses it with `Integer.parseInt`; on `NumberFormatException` it prints `'abc' không phải số nguyên` and asks again (`abc`, `-`, `2026-13-01` are all re-asked).
+- `ConsoleMenu.readDate(prompt)` parses `dd/MM/uuuu` with `ResolverStyle.STRICT`; on `DateTimeParseException` it prints `Ngày không hợp lệ: 31/02/2026` and asks again; `15/12/2026` is accepted.
+- Menu choice, quantity, warranty and filter choice all go through `readInt(prompt)`; every console date goes through `readDate(prompt)`. A filter number other than 1–3 is reported as `Lỗi: Bộ lọc không hợp lệ`.
+- Console dates stay `dd/MM/uuuu` (Bài 3); CSV files use ISO `uuuu-MM-dd` only.
+- `ConsoleMenuTest` drives the menu with `abc`, `-`, `2026-13-01`, `31/02/2026` and checks the product is stored with the valid values; the menu ends normally when the input runs out.

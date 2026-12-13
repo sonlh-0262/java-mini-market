@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.minimarket.TestProducts;
+import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.repository.InMemoryRepository;
 import com.minimarket.repository.Repository;
@@ -55,6 +56,30 @@ class ConsoleMenuTest {
                 repo.findAll().stream().map(Product::getCode).toList());
         assertEquals("Bánh quy", repo.findByCode("F03").orElseThrow().getName());
         assertEquals("Nồi cơm điện", repo.findByCode("E01").orElseThrow().getName());
+    }
+
+    @Test
+    void addProductAsksAgainAfterInvalidNumberAndDate() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        String input = String.join("\n", "2", "F03", "Bánh quy", "abc", "-", "2026-13-01", "20", "30000",
+                "31/02/2026", "01/09/2026", "15/12/2026", "Kinh Đô", "0") + "\n";
+
+        runMenu(repo, input);
+
+        Food food = (Food) repo.findByCode("F03").orElseThrow();
+        assertEquals(20, food.getQuantity());
+        assertEquals(LocalDate.of(2026, 9, 1), food.getManufactureDate());
+        assertEquals(LocalDate.of(2026, 12, 15), food.getExpiryDate());
+    }
+
+    @Test
+    void menuSurvivesInvalidChoicesUntilInputEnds() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        repo.addAll(TestProducts.m2Collections());
+
+        runMenu(repo, String.join("\n", "abc", "-", "99", "9", "x", "7") + "\n");
+
+        assertEquals(5, repo.findAll().size());
     }
 
     private static void runMenu(Repository<Product> repo, String input) {
