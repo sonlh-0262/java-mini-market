@@ -189,3 +189,20 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 - Debug mode `csv-debug [file]` (default `data/products.csv`) runs `inspectProducts` and calls `errors().get(0).cause().printStackTrace()`: for the month-13 line it prints `CsvFormatException` followed by `Caused by: java.time.format.DateTimeParseException`. The normal menu only prints `Dòng N: message`, never a stack trace.
 - `demos/SuppressedDemo.java` opens two `AutoCloseable` resources A and B whose `close()` throws, inside a try body that also throws. Output: `Mở A`, `Mở B`, `Đóng B`, `Đóng A`, `Bắt: lỗi trong thân try`, then `suppressed: close lỗi: B` and `suppressed: close lỗi: A` (resources close in reverse order; the body exception stays primary and the close errors are attached with `addSuppressed`).
 - `CsvFilesTest.parseProductLineKeepsCauseOfParseAndConstructorErrors` checks both causes.
+
+## Bài 7 — Working with Threads
+
+`demos/` is compiled with the tests (`maven-compiler-plugin` adds it to the test source roots), so `mvn clean verify` also runs the demo tests. Run the demos alone:
+
+```bash
+cd demos && javac StockCounter.java UnsafeStockCounter.java StockRaceDemo.java && java StockRaceDemo
+```
+
+### Bài 2 — Race condition when importing stock
+
+- `StockCounter` (in `demos/`, separate from `Product`): `addStock` and `getQuantity` are `synchronized`; `addStock` rejects `amount <= 0` and uses `Math.addExact`, so overflow throws before the field changes.
+- `UnsafeStockCounter` is the same counter without `synchronized`.
+- `StockRaceDemo`: two threads `quay-1`, `quay-2` each call `addStock(1)` 10,000 times, `join` both, then read the total.
+- Five UNSAFE runs on this machine: `11198`, `19413`, `19687`, `18279`, `20000`. The safe version printed `20000`.
+- Lost update: `quantity += 1` is read, add, write. With `quantity = 100`, `quay-1` reads 100, `quay-2` reads 100, `quay-1` writes 101, `quay-2` writes 101: two imports, +1 in total. A run that prints 20000 only means this interleaving did not happen that time; it does not prove the code is thread-safe.
+- `StockCounterTest`: two threads give exactly 20000 after `join`; `addStock(0)`, `addStock(-1)` throw `IllegalArgumentException` and `addStock(1)` on `Integer.MAX_VALUE` throws `ArithmeticException`, with the quantity unchanged.
