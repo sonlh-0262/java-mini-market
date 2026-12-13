@@ -195,7 +195,9 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 `demos/` is compiled with the tests (`maven-compiler-plugin` adds it to the test source roots), so `mvn clean verify` also runs the demo tests. Run the demos alone:
 
 ```bash
-cd demos && javac StockCounter.java UnsafeStockCounter.java StockRaceDemo.java && java StockRaceDemo
+cd demos
+javac StockCounter.java UnsafeStockCounter.java StockRaceDemo.java && java StockRaceDemo
+javac StockCounter.java StockCounters.java StockSaleDemo.java && java StockSaleDemo
 ```
 
 ### Bài 2 — Race condition when importing stock
@@ -206,3 +208,10 @@ cd demos && javac StockCounter.java UnsafeStockCounter.java StockRaceDemo.java &
 - Five UNSAFE runs on this machine: `11198`, `19413`, `19687`, `18279`, `20000`. The safe version printed `20000`.
 - Lost update: `quantity += 1` is read, add, write. With `quantity = 100`, `quay-1` reads 100, `quay-2` reads 100, `quay-1` writes 101, `quay-2` writes 101: two imports, +1 in total. A run that prints 20000 only means this interleaving did not happen that time; it does not prove the code is thread-safe.
 - `StockCounterTest`: two threads give exactly 20000 after `join`; `addStock(0)`, `addStock(-1)` throw `IllegalArgumentException` and `addStock(1)` on `Integer.MAX_VALUE` throws `ArithmeticException`, with the quantity unchanged.
+
+### Bài 3 — Concurrent sales never make stock negative
+
+- `StockCounter.removeStock(amount)` is `synchronized`: it rejects `amount <= 0`, returns `false` when `amount > quantity`, and checks and subtracts inside the same lock, so two counters cannot both see enough stock and both subtract.
+- `StockSaleDemo`: stock 100, `quay-1` and `quay-2` each ask for 60. Successful sales are counted with an `AtomicInteger` read after `join`. Output: one counter prints `Không đủ hàng`, `Thành công: 1`, `Tồn cuối: 40`, `nhập=0, xuất=1`. Which counter wins is not fixed.
+- `StockCounters` keeps `importCount` and `exportCount` under two separate locks (`importLock`, `exportLock`) because the two counts have no shared rule.
+- `StockSaleTest`: exactly 1 success, final stock 40, counters 0/1; `removeStock(0)`, `removeStock(-1)` throw `IllegalArgumentException` and `removeStock(101)` returns `false`, with the stock unchanged.

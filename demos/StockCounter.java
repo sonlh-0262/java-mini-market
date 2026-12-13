@@ -11,6 +11,13 @@ public final class StockCounter {
         quantity = Math.addExact(quantity, amount);
     }
 
+    public synchronized boolean removeStock(int amount) {
+        if (amount <= 0) throw new IllegalArgumentException("Lượng xuất phải > 0");
+        if (amount > quantity) return false;
+        quantity -= amount;
+        return true;
+    }
+
     public synchronized int getQuantity() {
         return quantity;
     }
