@@ -104,6 +104,28 @@ class ProductServiceTest {
     }
 
     @Test
+    void replaceAllValidatedSwapsWholeStore() throws MiniMarketException {
+        service.replaceAllValidated(List.of(TestProducts.of("E09", "Quạt", 1, "1000"),
+                TestProducts.of("C09", "Bát", 2, "2000")), TestProducts.TODAY);
+
+        assertEquals(List.of("E09", "C09"), repo.findAll().stream().map(Product::getCode).toList());
+    }
+
+    @Test
+    void replaceAllValidatedRejectsInvalidSnapshotAndKeepsStore() {
+        List<Product> duplicate = List.of(TestProducts.of("F09", "Sữa", 1, "1000"),
+                TestProducts.of(" f09 ", "Sữa chua", 1, "1000"));
+        List<Product> future = List.of(TestProducts.crockery("C09", "Đĩa", 1, new BigDecimal("1000"),
+                TestProducts.TODAY.plusDays(1)));
+
+        assertThrows(DuplicateCodeException.class, () -> service.replaceAllValidated(duplicate, TestProducts.TODAY));
+        assertThrows(InvalidProductException.class, () -> service.replaceAllValidated(future, TestProducts.TODAY));
+
+        assertEquals(List.of("F01", "F02", "C01", "E01", "E02"),
+                repo.findAll().stream().map(Product::getCode).toList());
+    }
+
+    @Test
     void expiredFoodIsStillAccepted() throws MiniMarketException {
         Product expired = TestProducts.food("F03", "Sữa chua", 3, new BigDecimal("10000"), LocalDate.of(2026, 10, 5));
 

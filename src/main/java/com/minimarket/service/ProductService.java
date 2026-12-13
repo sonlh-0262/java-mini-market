@@ -9,6 +9,9 @@ import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.repository.Repository;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 
 public class ProductService {
     private final Repository<Product> repo;
@@ -25,6 +28,17 @@ public class ProductService {
         if (!repo.add(product)) {
             throw new DuplicateCodeException(product.getCode());
         }
+    }
+
+    public void replaceAllValidated(Collection<Product> items, LocalDate today) throws MiniMarketException {
+        Set<String> codes = new HashSet<>();
+        for (Product product : items) {
+            validate(product, today);
+            if (!codes.add(product.getCode())) {
+                throw new DuplicateCodeException(product.getCode());
+            }
+        }
+        repo.replaceAll(items);
     }
 
     public Product updateQuantity(String code, int delta) throws MiniMarketException {

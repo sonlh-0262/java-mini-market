@@ -3,6 +3,9 @@ package com.minimarket.ui;
 import com.minimarket.exception.DuplicateCodeException;
 import com.minimarket.exception.InvalidProductException;
 import com.minimarket.exception.MiniMarketException;
+import com.minimarket.io.CsvFiles;
+import com.minimarket.io.ImportError;
+import com.minimarket.io.ImportResult;
 import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
@@ -17,6 +20,7 @@ import com.minimarket.service.ProductFilters;
 import com.minimarket.service.ProductService;
 import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -31,6 +35,7 @@ import java.util.function.Predicate;
 public class ConsoleMenu {
     static final DateTimeFormatter CONSOLE_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
+    private static final String DEFAULT_CSV = "data/products.csv";
     private static final String TABLE_ROW = "%-4s %-25s %10s %12s%n";
 
     private final Repository<Product> repo;
@@ -77,6 +82,8 @@ public class ConsoleMenu {
                 9. Lọc hàng
                 10. Thống kê
                 11. Cập nhật tồn kho
+                12. Xuất CSV
+                13. Nhập CSV (thay thế toàn bộ kho)
                 0. Thoát""");
     }
 
@@ -114,6 +121,12 @@ public class ConsoleMenu {
                 break;
             case 11:
                 updateQuantity();
+                break;
+            case 12:
+                exportCsv();
+                break;
+            case 13:
+                importCsv();
                 break;
             case 0:
                 System.out.println("Tạm biệt!");
@@ -199,6 +212,43 @@ public class ConsoleMenu {
         } finally {
             System.out.println("[menu] hoàn tất thao tác cập nhật");
         }
+    }
+
+    private void exportCsv() {
+        Path file = readCsvPath();
+        try {
+            List<Product> items = repo.findAll();
+            CsvFiles.exportProducts(file, items);
+            System.out.println("Đã xuất " + items.size() + " hàng ra " + file);
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
+        }
+    }
+
+    private void importCsv() {
+        System.out.println("Nhập CSV sẽ THAY THẾ toàn bộ kho hiện tại");
+        Path file = readCsvPath();
+        try {
+            ImportResult result = CsvFiles.inspectProducts(file, today());
+            for (ImportError error : result.errors()) {
+                System.out.println("Dòng " + error.line() + ": " + error.message());
+            }
+            int count = result.accepted().size();
+            String answer = readLine("Thay toàn bộ kho bằng " + count + " hàng hợp lệ? (c/k): ");
+            if (!answer.strip().equalsIgnoreCase("c")) {
+                System.out.println("Đã hủy, kho giữ nguyên");
+                return;
+            }
+            productService.replaceAllValidated(result.accepted(), today());
+            System.out.println("Đã nhập " + count + " hàng");
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
+        }
+    }
+
+    private Path readCsvPath() {
+        String input = readLine("File CSV (Enter = " + DEFAULT_CSV + "): ").strip();
+        return Path.of(input.isEmpty() ? DEFAULT_CSV : input);
     }
 
     private void findProduct() {
