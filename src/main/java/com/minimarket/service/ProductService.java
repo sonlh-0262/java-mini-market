@@ -3,8 +3,10 @@ package com.minimarket.service;
 import com.minimarket.exception.DuplicateCodeException;
 import com.minimarket.exception.InvalidProductException;
 import com.minimarket.exception.MiniMarketException;
+import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.model.Crockery;
 import com.minimarket.model.Product;
+import com.minimarket.model.ProductCodes;
 import com.minimarket.repository.Repository;
 import java.time.LocalDate;
 
@@ -23,6 +25,32 @@ public class ProductService {
         if (!repo.add(product)) {
             throw new DuplicateCodeException(product.getCode());
         }
+    }
+
+    public Product updateQuantity(String code, int delta) throws MiniMarketException {
+        Product product = findByCode(code);
+        int next;
+        try {
+            next = Math.addExact(product.getQuantity(), delta);
+        } catch (ArithmeticException e) {
+            throw new InvalidProductException("Tồn kho vượt giới hạn khi cộng " + delta, e);
+        }
+        if (next < 0) {
+            throw new InvalidProductException("Tồn kho không đủ: còn " + product.getQuantity()
+                    + ", thay đổi " + delta);
+        }
+        product.setQuantity(next);
+        return product;
+    }
+
+    private Product findByCode(String code) throws MiniMarketException {
+        String canonical;
+        try {
+            canonical = ProductCodes.normalize(code);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidProductException(e.getMessage(), e);
+        }
+        return repo.findByCode(canonical).orElseThrow(() -> new ProductNotFoundException(canonical));
     }
 
     private static void validate(Product product, LocalDate today) throws InvalidProductException {

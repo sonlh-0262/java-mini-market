@@ -76,6 +76,7 @@ public class ConsoleMenu {
                 8. Báo cáo hạn dùng và lưu kho
                 9. Lọc hàng
                 10. Thống kê
+                11. Cập nhật tồn kho
                 0. Thoát""");
     }
 
@@ -110,6 +111,9 @@ public class ConsoleMenu {
                 break;
             case 10:
                 printStats();
+                break;
+            case 11:
+                updateQuantity();
                 break;
             case 0:
                 System.out.println("Tạm biệt!");
@@ -182,6 +186,19 @@ public class ConsoleMenu {
             case CROCKERY -> "sành sứ";
             case ELECTRONICS -> "điện máy";
         };
+    }
+
+    private void updateQuantity() {
+        try {
+            String code = readLine("Mã hàng: ");
+            int delta = readInt("Số lượng thay đổi (+ nhập, - xuất): ");
+            Product product = productService.updateQuantity(code, delta);
+            System.out.println("Đã cập nhật " + product.getCode() + ": tồn " + product.getQuantity());
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
+        } finally {
+            System.out.println("[menu] hoàn tất thao tác cập nhật");
+        }
     }
 
     private void findProduct() {

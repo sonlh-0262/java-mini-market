@@ -163,3 +163,10 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 - Negative quantity and expiry before manufacture are already rejected by the `Food`/`Crockery`/`Electronics` constructors (Bài 4). The menu wraps that `IllegalArgumentException` into `InvalidProductException("Dữ liệu thực phẩm không hợp lệ: ...", e)`.
 - The menu catches `DuplicateCodeException` (`Lỗi: Mã hàng đã tồn tại: F01. Vui lòng nhập mã khác.`) and `MiniMarketException` (`Dữ liệu không hợp lệ: Dữ liệu thực phẩm không hợp lệ: Hạn dùng không được trước ngày sản xuất`) separately. The duplicate code is reported after all fields are entered, by `ProductService.add`.
 - `ProductServiceTest` covers `" f01 "` when `F01` exists, `null`, future crockery and an expired food (still accepted); `ConsoleMenuTest` adds F01 twice and a food expiring before manufacture and checks the repository size.
+
+### Bài 3 — Exception propagation and finally
+
+- `ProductService.updateQuantity(code, delta)` normalizes the code with `ProductCodes.normalize` (invalid → `InvalidProductException` with cause), finds it or throws `ProductNotFoundException`, computes `next = Math.addExact(quantity, delta)` (overflow → `InvalidProductException` with the `ArithmeticException` as cause) and rejects `next < 0`. `setQuantity(next)` is called only after every check passes, so a rejected update leaves the stock unchanged.
+- Propagation: `Product.setQuantity` / `ProductCodes` / `Math.addExact` → `ProductService` turns low-level errors into `MiniMarketException` (cause kept, not swallowed) → the menu prints the message.
+- Menu option 11 `Cập nhật tồn kho` (+ to restock, − to sell) catches `MiniMarketException` and its `finally` always prints `[menu] hoàn tất thao tác cập nhật`, on success and on error.
+- Manual run with E01 = 2: `-5` → `Lỗi: Tồn kho không đủ: còn 2, thay đổi -5`, then `[menu] hoàn tất thao tác cập nhật`, stock stays 2; `+1` → `Đã cập nhật E01: tồn 3` followed by the same finally line.

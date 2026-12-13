@@ -8,6 +8,7 @@ import com.minimarket.TestProducts;
 import com.minimarket.exception.DuplicateCodeException;
 import com.minimarket.exception.InvalidProductException;
 import com.minimarket.exception.MiniMarketException;
+import com.minimarket.exception.ProductNotFoundException;
 import com.minimarket.model.Product;
 import com.minimarket.repository.InMemoryRepository;
 import com.minimarket.repository.Repository;
@@ -65,6 +66,41 @@ class ProductServiceTest {
 
         assertInstanceOf(IllegalArgumentException.class, e.getCause());
         assertEquals(5, repo.findAll().size());
+    }
+
+    @Test
+    void updateQuantityAddsAndSubtractsUsingCanonicalCode() throws MiniMarketException {
+        service.updateQuantity(" f01 ", 5);
+        Product product = service.updateQuantity("F01", -15);
+
+        assertEquals("F01", product.getCode());
+        assertEquals(0, repo.findByCode("F01").orElseThrow().getQuantity());
+    }
+
+    @Test
+    void exportingMoreThanStockIsRejected() throws MiniMarketException {
+        service.updateQuantity("E01", 1);
+
+        assertThrows(InvalidProductException.class, () -> service.updateQuantity("E01", -5));
+        assertEquals(3, repo.findByCode("E01").orElseThrow().getQuantity());
+    }
+
+    @Test
+    void overflowIsWrappedWithCause() throws MiniMarketException {
+        service.add(TestProducts.of("F03", "Bánh quy", Integer.MAX_VALUE, "30000"), TestProducts.TODAY);
+
+        InvalidProductException e = assertThrows(InvalidProductException.class,
+                () -> service.updateQuantity("F03", 1));
+
+        assertInstanceOf(ArithmeticException.class, e.getCause());
+        assertEquals(Integer.MAX_VALUE, repo.findByCode("F03").orElseThrow().getQuantity());
+    }
+
+    @Test
+    void updatingUnknownOrInvalidCodeIsRejected() {
+        assertThrows(ProductNotFoundException.class, () -> service.updateQuantity("F09", 1));
+        assertThrows(InvalidProductException.class, () -> service.updateQuantity("X1", 1));
+        assertThrows(InvalidProductException.class, () -> service.updateQuantity(null, 1));
     }
 
     @Test

@@ -107,6 +107,16 @@ class ConsoleMenuTest {
         assertEquals(0, repo.findAll().size());
     }
 
+    @Test
+    void rejectedStockUpdateKeepsQuantity() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        repo.addAll(TestProducts.m2Collections());
+
+        runMenu(repo, String.join("\n", "11", "E01", "-5", "11", "e01", "-1", "11", "F09", "1", "0") + "\n");
+
+        assertEquals(1, repo.findByCode("E01").orElseThrow().getQuantity());
+    }
+
     private static void runMenu(Repository<Product> repo, String input) {
         InputStream originalIn = System.in;
         PrintStream originalOut = System.out;
