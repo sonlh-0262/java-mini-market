@@ -18,6 +18,7 @@ mvn -q compile exec:java -Dexec.args=report-demo  # Bài 3.5: stock report with 
 mvn -q compile exec:java -Dexec.args=collections-demo  # Bài 6.1: M2-collections, remove F02, add E01 again, find E99
 mvn -q compile exec:java -Dexec.args=filter-demo       # Bài 6.2: generic filter with Predicate on 12/10/2026
 mvn -q compile exec:java -Dexec.args=lambda-demo       # Bài 6.3: sort with method references, forEach, count by type
+mvn -q compile exec:java -Dexec.args=generic-demo      # Bài 6.4: Repository<T>, addAll(List<Food>)
 java demos/ShadowingDemo.java
 ```
 
@@ -108,3 +109,25 @@ Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is r
 - `ProductComparators.BY_CODE`, `BY_PRICE_DESC` and `BY_QUANTITY` use `Comparator.comparing` / `comparingInt` with method references; there is no separate comparator class.
 - `lambda-demo` sorts M2-collections three ways: `[C01, E01, E02, F01, F02]`, `[E01, E02, C01, F01, F02]`, `[E01, F02, E02, F01, C01]`, and prints the list with `forEach`.
 - `InventoryReport.countByType` counts products per class name into a `TreeMap` with `getOrDefault`; the demo prints it through `entrySet()`: `Crockery: 1`, `Electronics: 2`, `Food: 2`.
+
+### Bài 4 — Generic `Repository<T>` (B1)
+
+- `Identifiable { String getCode(); }`; `Product implements Identifiable`.
+- `Repository<T extends Identifiable>`: `add`, `findByCode`, `update`, `deleteByCode`, `findAll`, plus default `addAll(Collection<? extends T>)` (producer → `extends`) and `findBy(Predicate<? super T>)` (consumer → `super`).
+- `InMemoryRepository<T>` stores items in a `LinkedHashMap` keyed by code; it rejects `null` and objects whose code is not canonical (strip + upper case); `findAll()` returns `List.copyOf`.
+- `ConsoleMenu` takes `Repository<Product>`; `ProductRepository` and `InMemoryProductRepository` were removed. Name search (option 7) uses `findBy`.
+- `generic-demo`: `addAll` of 2 foods into `Repository<Product>` returns 2; a `Repository<Food>` accepts the `Predicate<Product>` `LOW_STOCK`.
+- `repoFood.add(electronics)` does not compile: `incompatible types: Electronics cannot be converted to Food` (checked with `javac` on a scratch file, not kept in the source).
+- `ConsoleMenuTest.menuWorksOnGenericRepository` drives the menu (list, bad input, name search, filter, invalid option, add F03, duplicate e01) on `InMemoryRepository<Product>` and checks the stored data.
+
+Design review — (A) `Repository<Product>` on `LinkedHashMap` vs (B) `Repository<T extends Identifiable>` + `InMemoryRepository<T>`:
+
+| Criterion | (A) Product-only | (B) Generic |
+|---|---|---|
+| New entity type (e.g. supplier) | Copy the whole class | Implement `Identifiable`, reuse |
+| Generics complexity | None | Bounded type, wildcards (PECS); type erasure means no `new T()` or `instanceof T` |
+| Product-specific queries | Direct methods (`findByName`) | Through `findBy(Predicate)` in the caller |
+| Risk of over-abstraction | Low | Medium: only one entity type today |
+| Testing | One test class per repository | One generic test class covers every type |
+
+Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `addAll`/`findBy` are reused across types, and the menu regression test shows the swap did not break the menu. Product-specific search stays in the menu.

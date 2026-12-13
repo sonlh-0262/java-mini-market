@@ -3,8 +3,18 @@ package com.minimarket.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.minimarket.TestProducts;
+import com.minimarket.model.Product;
+import com.minimarket.repository.InMemoryRepository;
+import com.minimarket.repository.Repository;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,5 +39,34 @@ class ConsoleMenuTest {
             "2026-10-12", "1/10/2026", "abc", ""})
     void consoleDateRejectsInvalidInput(String input) {
         assertThrows(DateTimeParseException.class, () -> LocalDate.parse(input, ConsoleMenu.CONSOLE_DATE));
+    }
+
+    @Test
+    void menuWorksOnGenericRepository() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        repo.addAll(TestProducts.m2Collections());
+        String input = String.join("\n", "1", "abc", "7", "sữa", "9", "3", "10",
+                "2", "F03", "Bánh quy", "20", "30000", "01/09/2026", "01/03/2027", "Kinh Đô",
+                "2", "e01", "0") + "\n";
+
+        runMenu(repo, input);
+
+        assertEquals(List.of("F01", "F02", "C01", "E01", "E02", "F03"),
+                repo.findAll().stream().map(Product::getCode).toList());
+        assertEquals("Bánh quy", repo.findByCode("F03").orElseThrow().getName());
+        assertEquals("Nồi cơm điện", repo.findByCode("E01").orElseThrow().getName());
+    }
+
+    private static void runMenu(Repository<Product> repo, String input) {
+        InputStream originalIn = System.in;
+        PrintStream originalOut = System.out;
+        try {
+            System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+            new ConsoleMenu(repo).run();
+        } finally {
+            System.setIn(originalIn);
+            System.setOut(originalOut);
+        }
     }
 }

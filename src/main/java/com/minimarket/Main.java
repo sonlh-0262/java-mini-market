@@ -5,9 +5,9 @@ import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
-import com.minimarket.repository.InMemoryProductRepository;
-import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.InMemoryRepository;
 import com.minimarket.repository.ProductStore;
+import com.minimarket.repository.Repository;
 import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.ProductComparators;
@@ -35,6 +35,7 @@ public class Main {
             case "collections-demo" -> runCollectionsDemo();
             case "filter-demo" -> runFilterDemo();
             case "lambda-demo" -> runLambdaDemo();
+            case "generic-demo" -> runGenericDemo();
             case "sort-demo" -> runSortDemo();
             case "report-demo" -> runReportDemo();
             case "inheritance-demo" -> runInheritanceDemo();
@@ -45,11 +46,9 @@ public class Main {
         }
     }
 
-    private static ProductRepository seededRepository() {
-        ProductRepository repo = new InMemoryProductRepository();
-        for (Product product : m2Collections()) {
-            repo.add(product);
-        }
+    private static Repository<Product> seededRepository() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        repo.addAll(m2Collections());
         return repo;
     }
 
@@ -96,7 +95,20 @@ public class Main {
         }
     }
 
-    private static void printCodes(String title, List<Product> products) {
+    private static void runGenericDemo() {
+        List<Food> foods = List.of(
+            new Food("F01", "Sữa tươi", 10, new BigDecimal("30000"),
+                    LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 20), "Vinamilk"),
+            new Food("F02", "Bánh mì", 5, new BigDecimal("15000"),
+                    LocalDate.of(2026, 9, 25), LocalDate.of(2026, 10, 1), "Kinh Đô"));
+        Repository<Product> repo = new InMemoryRepository<>();
+        System.out.println("addAll vào Repository<Product>: " + repo.addAll(foods));
+        Repository<Food> foodRepo = new InMemoryRepository<>();
+        System.out.println("addAll vào Repository<Food>: " + foodRepo.addAll(foods));
+        printCodes("Thực phẩm sắp hết", foodRepo.findBy(ProductFilters.LOW_STOCK));
+    }
+
+    private static void printCodes(String title, List<? extends Product> products) {
         List<String> codes = new ArrayList<>();
         for (Product product : products) {
             codes.add(product.getCode());
@@ -195,7 +207,7 @@ public class Main {
     }
 
     private static void runRepositoryDemo() {
-        ConsoleMenu menu = new ConsoleMenu(new InMemoryProductRepository());
+        ConsoleMenu menu = new ConsoleMenu(new InMemoryRepository<>());
         String[] codes = {"F01", "F02", "F03", "F04", "C01", "C02", "C03", "C04", "E01", "E02", "E03", "E04"};
         for (String code : codes) {
             menu.addProduct(sample(code, "Hàng " + code, 1, new BigDecimal("1000")));

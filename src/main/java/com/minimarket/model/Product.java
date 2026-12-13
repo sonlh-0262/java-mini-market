@@ -5,7 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Locale;
 
-public abstract sealed class Product implements Taxable, SaleEvaluable permits Food, Crockery, Electronics {
+public abstract sealed class Product implements Taxable, SaleEvaluable, Identifiable permits Food, Crockery, Electronics {
     public static final String SELLS_WELL = "bán được";
     public static final String HARD_TO_SELL = "khó bán";
     public static final String SLOW_SELLING = "bán chậm";

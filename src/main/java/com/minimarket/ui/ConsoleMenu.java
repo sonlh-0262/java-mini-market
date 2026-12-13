@@ -6,7 +6,7 @@ import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.model.ProductType;
-import com.minimarket.repository.ProductRepository;
+import com.minimarket.repository.Repository;
 import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.ProductFilters;
@@ -28,11 +28,11 @@ public class ConsoleMenu {
             .withResolverStyle(ResolverStyle.STRICT);
     private static final String TABLE_ROW = "%-4s %-25s %10s %12s%n";
 
-    private final ProductRepository repo;
+    private final Repository<Product> repo;
     private final Scanner sc = new Scanner(System.in);
     private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
-    public ConsoleMenu(ProductRepository repo) {
+    public ConsoleMenu(Repository<Product> repo) {
         if (repo == null) {
             throw new IllegalArgumentException("Kho lưu trữ không được để trống");
         }
@@ -171,7 +171,8 @@ public class ConsoleMenu {
 
     private void findByName() {
         String keyword = readLine("Tên cần tìm: ");
-        List<Product> matches = repo.findByName(keyword);
+        String needle = ProductCodes.normalizeName(keyword).toLowerCase(Locale.ROOT);
+        List<Product> matches = repo.findBy(p -> p.getName().toLowerCase(Locale.ROOT).contains(needle));
         if (matches.isEmpty()) {
             System.out.println("Không tìm thấy hàng có tên chứa '" + keyword.strip() + "'");
             return;
