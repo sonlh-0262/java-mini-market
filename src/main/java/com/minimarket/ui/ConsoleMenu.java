@@ -6,7 +6,6 @@ import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.model.ProductType;
-import com.minimarket.model.SaleEvaluable;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.StockReport;
@@ -16,6 +15,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
@@ -102,14 +102,14 @@ public class ConsoleMenu {
     }
 
     public void printAll() {
-        Product[] items = repo.findAll();
-        if (items.length == 0) {
+        List<Product> items = repo.findAll();
+        if (items.isEmpty()) {
             System.out.println("Kho chưa có hàng");
             return;
         }
         LocalDate today = today();
-        for (int i = 0; i < items.length; i++) {
-            System.out.println((i + 1) + ". " + describe(items[i], today));
+        for (int i = 0; i < items.size(); i++) {
+            System.out.println((i + 1) + ". " + describe(items.get(i), today));
         }
     }
 
@@ -164,15 +164,15 @@ public class ConsoleMenu {
 
     private void findByName() {
         String keyword = readLine("Tên cần tìm: ");
-        Product[] matches = repo.findByName(keyword);
-        if (matches.length == 0) {
+        List<Product> matches = repo.findByName(keyword);
+        if (matches.isEmpty()) {
             System.out.println("Không tìm thấy hàng có tên chứa '" + keyword.strip() + "'");
             return;
         }
         System.out.print(productTable(matches));
     }
 
-    private String productTable(Product[] items) {
+    private String productTable(List<Product> items) {
         StringBuilder table = new StringBuilder();
         table.append(String.format(Locale.ROOT, TABLE_ROW, "MÃ", "TÊN HÀNG", "SỐ LƯỢNG", "ĐƠN GIÁ"));
         for (Product item : items) {
@@ -202,7 +202,7 @@ public class ConsoleMenu {
     }
 
     private void printReport() {
-        Product[] items = repo.findAll();
+        List<Product> items = repo.findAll();
         System.out.println("Hàng còn tồn:");
         for (Product item : items) {
             if (item.getQuantity() == 0) {
@@ -230,12 +230,10 @@ public class ConsoleMenu {
 
     private void printSalesRatings() {
         LocalDate today = today();
-        Product[] products = repo.findAll();
-        SaleEvaluable[] items = products;
         System.out.println("Mức bán ngày " + today.format(CONSOLE_DATE) + ":");
-        for (int i = 0; i < items.length; i++) {
-            System.out.println(products[i].getCode() + " | " + products[i].getName() + " | "
-                    + items[i].evaluateSale(today));
+        for (Product product : repo.findAll()) {
+            System.out.println(product.getCode() + " | " + product.getName() + " | "
+                    + product.evaluateSale(today));
         }
     }
 

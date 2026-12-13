@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.minimarket.TestProducts;
 import java.math.BigDecimal;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TaxableTest {
@@ -14,18 +15,18 @@ class TaxableTest {
 
     @Test
     void totalVatOfM2CollectionsFixture() {
-        Taxable[] items = TestProducts.m2Collections();
+        List<Product> items = TestProducts.m2Collections();
 
         assertAmount("1398750", Taxable.totalVat(items));
     }
 
     @Test
     void vatAmountPerProductOfM2CollectionsFixture() {
-        Taxable[] items = TestProducts.m2Collections();
+        List<Product> items = TestProducts.m2Collections();
         String[] expected = {"15000", "3750", "720000", "300000", "360000"};
 
-        for (int i = 0; i < items.length; i++) {
-            assertAmount(expected[i], items[i].vatAmount());
+        for (int i = 0; i < items.size(); i++) {
+            assertAmount(expected[i], items.get(i).vatAmount());
         }
     }
 

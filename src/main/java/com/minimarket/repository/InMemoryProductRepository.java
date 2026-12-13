@@ -2,81 +2,57 @@ package com.minimarket.repository;
 
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 public class InMemoryProductRepository implements ProductRepository {
-    private Product[] items = new Product[10];
-    private int size;
+    private final Map<String, Product> byCode = new LinkedHashMap<>();
 
     @Override
     public boolean add(Product product) {
         requireProduct(product);
-        if (indexOf(product.getCode()) >= 0) {
+        if (byCode.containsKey(product.getCode())) {
             return false;
         }
-        if (size == items.length) {
-            items = Arrays.copyOf(items, size * 2);
-        }
-        items[size++] = product;
+        byCode.put(product.getCode(), product);
         return true;
     }
 
     @Override
     public Optional<Product> findByCode(String code) {
-        int index = indexOf(code);
-        return index < 0 ? Optional.empty() : Optional.of(items[index]);
+        return Optional.ofNullable(byCode.get(ProductCodes.normalize(code)));
     }
 
     @Override
-    public Product[] findByName(String keyword) {
+    public List<Product> findByName(String keyword) {
         String needle = ProductCodes.normalizeName(keyword).toLowerCase(Locale.ROOT);
-        Product[] matches = new Product[size];
-        int found = 0;
-        for (int i = 0; i < size; i++) {
-            if (items[i].getName().toLowerCase(Locale.ROOT).contains(needle)) {
-                matches[found++] = items[i];
+        List<Product> matches = new ArrayList<>();
+        for (Product product : byCode.values()) {
+            if (product.getName().toLowerCase(Locale.ROOT).contains(needle)) {
+                matches.add(product);
             }
         }
-        return Arrays.copyOf(matches, found);
+        return matches;
     }
 
     @Override
     public boolean update(Product product) {
         requireProduct(product);
-        int index = indexOf(product.getCode());
-        if (index < 0) {
-            return false;
-        }
-        items[index] = product;
-        return true;
+        return byCode.replace(product.getCode(), product) != null;
     }
 
     @Override
     public boolean deleteByCode(String code) {
-        int index = indexOf(code);
-        if (index < 0) {
-            return false;
-        }
-        System.arraycopy(items, index + 1, items, index, size - index - 1);
-        items[--size] = null;
-        return true;
+        return byCode.remove(ProductCodes.normalize(code)) != null;
     }
 
     @Override
-    public Product[] findAll() {
-        return Arrays.copyOf(items, size);
-    }
-
-    private int indexOf(String rawCode) {
-        String code = ProductCodes.normalize(rawCode);
-        for (int i = 0; i < size; i++) {
-            if (items[i].getCode().equals(code)) {
-                return i;
-            }
-        }
-        return -1;
+    public List<Product> findAll() {
+        return new ArrayList<>(byCode.values());
     }
 
     private static void requireProduct(Product product) {

@@ -10,6 +10,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.List;
 
 public class StockReport {
     public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -46,8 +47,8 @@ public class StockReport {
         return ChronoUnit.DAYS.between(crockery.getImportDate(), today());
     }
 
-    public String[] lines(Product[] items) {
-        String[] lines = new String[items.length];
+    public String[] lines(List<Product> items) {
+        String[] lines = new String[items.size()];
         int found = 0;
         for (Product item : items) {
             String status = status(item);

@@ -7,6 +7,7 @@ import com.minimarket.model.Product;
 import com.minimarket.model.Taxable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 
 public final class InventoryReport {
@@ -16,7 +17,7 @@ public final class InventoryReport {
     private InventoryReport() {
     }
 
-    public static BigDecimal totalInventoryValue(Product[] items) {
+    public static BigDecimal totalInventoryValue(List<Product> items) {
         BigDecimal total = BigDecimal.ZERO;
         for (Product item : items) {
             total = total.add(item.inventoryValue());
@@ -24,7 +25,7 @@ public final class InventoryReport {
         return total;
     }
 
-    public static BigDecimal totalVat(Product[] items, BigDecimal rate) {
+    public static BigDecimal totalVat(List<Product> items, BigDecimal rate) {
         BigDecimal total = BigDecimal.ZERO;
         for (Product item : items) {
             total = total.add(item.vatAmount(rate));
@@ -32,18 +33,18 @@ public final class InventoryReport {
         return total;
     }
 
-    public static BigDecimal totalVat(Product[] items) {
+    public static BigDecimal totalVat(List<Product> items) {
         return Taxable.totalVat(items);
     }
 
-    public static String[] vatLines(Product[] items) {
-        String[] lines = new String[items.length + 1];
-        for (int i = 0; i < items.length; i++) {
-            Product item = items[i];
+    public static String[] vatLines(List<Product> items) {
+        String[] lines = new String[items.size() + 1];
+        for (int i = 0; i < items.size(); i++) {
+            Product item = items.get(i);
             lines[i] = item.getCode() + " | " + item.getType() + " | VAT " + percent(item.vatRate())
                     + " | " + money(item.vatAmount());
         }
-        lines[items.length] = "Tổng VAT: " + money(Taxable.totalVat(items));
+        lines[items.size()] = "Tổng VAT: " + money(Taxable.totalVat(items));
         return lines;
     }
 
@@ -56,10 +57,10 @@ public final class InventoryReport {
         };
     }
 
-    public static String[] reportLines(Product[] items, LocalDate today) {
-        String[] lines = new String[items.length];
-        for (int i = 0; i < items.length; i++) {
-            lines[i] = items[i].reportLine(today);
+    public static String[] reportLines(List<Product> items, LocalDate today) {
+        String[] lines = new String[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            lines[i] = items.get(i).reportLine(today);
         }
         return lines;
     }
@@ -72,7 +73,7 @@ public final class InventoryReport {
         return String.format(Locale.ROOT, "%,.0f", amount);
     }
 
-    public static long totalQuantity(Product[] items) {
+    public static long totalQuantity(List<Product> items) {
         long total = 0;
         for (Product item : items) {
             total += item.getQuantity();
@@ -80,7 +81,7 @@ public final class InventoryReport {
         return total;
     }
 
-    public static int lowStockCount(Product[] items) {
+    public static int lowStockCount(List<Product> items) {
         int result = 0;
         for (Product item : items) {
             int quantity = item.getQuantity();

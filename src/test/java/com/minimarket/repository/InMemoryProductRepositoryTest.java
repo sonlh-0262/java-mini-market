@@ -1,6 +1,5 @@
 package com.minimarket.repository;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -9,12 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.TestProducts;
 import com.minimarket.model.Product;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class InMemoryProductRepositoryTest {
-    private static final String[] TWELVE_CODES =
-            {"F01", "F02", "F03", "F04", "C01", "C02", "C03", "C04", "E01", "E02", "E03", "E04"};
+    private static final List<String> TWELVE_CODES =
+            List.of("F01", "F02", "F03", "F04", "C01", "C02", "C03", "C04", "E01", "E02", "E03", "E04");
 
     private static ProductRepository repoWithTwelve() {
         ProductRepository repo = new InMemoryProductRepository();
@@ -24,17 +24,13 @@ class InMemoryProductRepositoryTest {
         return repo;
     }
 
-    private static String[] codes(Product[] products) {
-        String[] result = new String[products.length];
-        for (int i = 0; i < products.length; i++) {
-            result[i] = products[i].getCode();
-        }
-        return result;
+    private static List<String> codes(List<Product> products) {
+        return products.stream().map(Product::getCode).toList();
     }
 
     @Test
-    void growsBeyondInitialCapacityAndKeepsOrder() {
-        assertArrayEquals(TWELVE_CODES, codes(repoWithTwelve().findAll()));
+    void keepsInsertionOrder() {
+        assertEquals(TWELVE_CODES, codes(repoWithTwelve().findAll()));
     }
 
     @Test
@@ -42,7 +38,7 @@ class InMemoryProductRepositoryTest {
         ProductRepository repo = repoWithTwelve();
 
         assertFalse(repo.add(TestProducts.of(" f01 ", "Sữa chua", 5, "10000")));
-        assertEquals(12, repo.findAll().length);
+        assertEquals(12, repo.findAll().size());
         assertEquals("Hàng F01", repo.findByCode("F01").orElseThrow().getName());
     }
 
@@ -68,8 +64,8 @@ class InMemoryProductRepositoryTest {
         repo.add(TestProducts.of("F01", "Sữa tươi", 1, "1000"));
         repo.add(TestProducts.of("F02", "Bánh mì", 1, "1000"));
 
-        assertArrayEquals(new String[] {"F01"}, codes(repo.findByName("SỮA")));
-        assertEquals(0, repo.findByName("quạt").length);
+        assertEquals(List.of("F01"), codes(repo.findByName("SỮA")));
+        assertTrue(repo.findByName("quạt").isEmpty());
     }
 
     @Test
@@ -80,16 +76,16 @@ class InMemoryProductRepositoryTest {
         assertTrue(repo.update(newMilk));
         assertSame(newMilk, repo.findByCode("F01").orElseThrow());
         assertFalse(repo.update(TestProducts.of("F99", "Không có", 1, "1000")));
-        assertEquals(12, repo.findAll().length);
+        assertEquals(12, repo.findAll().size());
     }
 
     @Test
-    void deleteByCodeKeepsOrderWithoutNull() {
+    void deleteByCodeKeepsOrder() {
         ProductRepository repo = repoWithTwelve();
 
         assertTrue(repo.deleteByCode(" c02 "));
         assertFalse(repo.deleteByCode("C02"));
-        assertArrayEquals(new String[] {"F01", "F02", "F03", "F04", "C01", "C03", "C04", "E01", "E02", "E03", "E04"},
+        assertEquals(List.of("F01", "F02", "F03", "F04", "C01", "C03", "C04", "E01", "E02", "E03", "E04"),
                 codes(repo.findAll()));
     }
 
@@ -97,8 +93,8 @@ class InMemoryProductRepositoryTest {
     void findAllReturnsCopy() {
         ProductRepository repo = repoWithTwelve();
 
-        repo.findAll()[0] = null;
+        repo.findAll().clear();
 
-        assertEquals("F01", repo.findAll()[0].getCode());
+        assertEquals(TWELVE_CODES, codes(repo.findAll()));
     }
 }

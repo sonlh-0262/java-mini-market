@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -80,12 +81,12 @@ class StockReportTest {
 
     @Test
     void linesMatchExercise() {
-        Product[] items = {
+        List<Product> items = List.of(
             bowl(LocalDate.of(2026, 9, 1)),
             milk(LocalDate.of(2026, 10, 5)),
             TestProducts.food("F02", "Bánh mì", 5, new BigDecimal("15000"), LocalDate.of(2026, 10, 20)),
             TestProducts.electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"))
-        };
+        );
 
         assertArrayEquals(new String[] {
             "C01 | Bát sứ Minh Long | lưu kho 41 ngày",

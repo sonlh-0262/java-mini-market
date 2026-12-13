@@ -1,6 +1,7 @@
 package com.minimarket.repository;
 
 import com.minimarket.model.Product;
+import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository {
@@ -8,11 +9,11 @@ public interface ProductRepository {
 
     Optional<Product> findByCode(String code);
 
-    Product[] findByName(String keyword);
+    List<Product> findByName(String keyword);
 
     boolean update(Product product);
 
     boolean deleteByCode(String code);
 
-    Product[] findAll();
+    List<Product> findAll();
 }

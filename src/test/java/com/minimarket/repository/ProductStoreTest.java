@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.TestProducts;
 import com.minimarket.model.Product;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,14 +28,21 @@ class ProductStoreTest {
         store.add(TestProducts.of("E01", "Nồi cơm điện", 7, "1500000"));
     }
 
+    private static List<String> codes(List<Product> products) {
+        return products.stream().map(Product::getCode).toList();
+    }
+
+    private static ProductStore m2CollectionsStore() {
+        ProductStore fresh = new ProductStore();
+        for (Product product : TestProducts.m2Collections()) {
+            assertTrue(fresh.add(product));
+        }
+        return fresh;
+    }
+
     @Test
     void keepsInsertionOrder() {
-        Product[] items = store.toArray();
-
-        assertEquals(3, items.length);
-        assertEquals("F01", items[0].getCode());
-        assertEquals("C01", items[1].getCode());
-        assertEquals("E01", items[2].getCode());
+        assertEquals(List.of("F01", "C01", "E01"), codes(store.getAll()));
     }
 
     @Test
@@ -61,73 +70,59 @@ class ProductStoreTest {
     }
 
     @Test
-    void growsByDoublingWhenFull() {
+    void keepsOrderOfManyProducts() {
         ProductStore growing = new ProductStore();
-        assertEquals(ProductStore.INITIAL_CAPACITY, growing.capacity());
 
         for (int i = 1; i <= 10; i++) {
             assertTrue(growing.add(TestProducts.of(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1, "1000")));
         }
 
         assertEquals(10, growing.size());
-        assertEquals(16, growing.capacity());
-        assertEquals("F01", growing.toArray()[0].getCode());
-        assertEquals("F10", growing.toArray()[9].getCode());
+        assertEquals("F01", growing.getAll().get(0).getCode());
+        assertEquals("F10", growing.getAll().get(9).getCode());
     }
 
     @Test
-    void duplicateDoesNotGrowStore() {
-        ProductStore fresh = new ProductStore();
-        for (int i = 1; i <= ProductStore.INITIAL_CAPACITY; i++) {
-            fresh.add(TestProducts.of(String.format(Locale.ROOT, "F%02d", i), "Hàng " + i, 1, "1000"));
-        }
-
-        assertFalse(fresh.add(TestProducts.of("f01", "Trùng", 1, "1000")));
-        assertEquals(ProductStore.INITIAL_CAPACITY, fresh.size());
-        assertEquals(ProductStore.INITIAL_CAPACITY, fresh.capacity());
-    }
-
-    @Test
-    void removesMiddleAndKeepsOrderWithoutNull() {
+    void removesMiddleAndKeepsOrder() {
         assertTrue(store.remove(" c01 "));
 
-        assertCodes(store.toArray(), "F01", "E01");
+        assertEquals(List.of("F01", "E01"), codes(store.getAll()));
         assertNull(store.findByCode("C01"));
     }
 
     @Test
     void removesFirstAndLast() {
         assertTrue(store.remove("F01"));
-        assertCodes(store.toArray(), "C01", "E01");
+        assertEquals(List.of("C01", "E01"), codes(store.getAll()));
 
         assertTrue(store.remove("E01"));
-        assertCodes(store.toArray(), "C01");
+        assertEquals(List.of("C01"), codes(store.getAll()));
     }
 
     @Test
-    void removeThenAddReusesFreedSlot() {
+    void removeThenAddPutsProductAtEnd() {
         store.remove("C01");
 
         assertTrue(store.add(TestProducts.of("C01", "Bát mới", 1, "1000")));
-        assertCodes(store.toArray(), "F01", "E01", "C01");
+        assertEquals(List.of("F01", "E01", "C01"), codes(store.getAll()));
     }
 
     @Test
     void removeMissingCodeKeepsStore() {
         assertFalse(store.remove("F99"));
 
-        assertCodes(store.toArray(), "F01", "C01", "E01");
+        assertEquals(List.of("F01", "C01", "E01"), codes(store.getAll()));
     }
 
     @Test
     void removeInvalidCodeThrowsAndKeepsStore() {
         assertThrows(IllegalArgumentException.class, () -> store.remove("X1"));
 
-        assertCodes(store.toArray(), "F01", "C01", "E01");
+        assertEquals(List.of("F01", "C01", "E01"), codes(store.getAll()));
     }
 
     @Test
-    void tenProductsRemoveMiddleThenSortByCode() {
+    void tenProductsRemoveMiddleThenSortCopyByCode() {
         ProductStore fresh = new ProductStore();
         String[] codes = {"F03", "E02", "C02", "F01", "E01", "C03", "F02", "C01", "E03", "F04"};
         for (String code : codes) {
@@ -135,26 +130,31 @@ class ProductStoreTest {
         }
 
         assertTrue(fresh.remove("C03"));
-        assertCodes(fresh.toArray(), "F03", "E02", "C02", "F01", "E01", "F02", "C01", "E03", "F04");
+        assertEquals(List.of("F03", "E02", "C02", "F01", "E01", "F02", "C01", "E03", "F04"), codes(fresh.getAll()));
 
-        fresh.sortByCode();
-        assertCodes(fresh.toArray(), "C01", "C02", "E01", "E02", "E03", "F01", "F02", "F03", "F04");
+        List<Product> sorted = fresh.getAll();
+        sorted.sort(Comparator.comparing(Product::getCode));
+
+        assertEquals(List.of("C01", "C02", "E01", "E02", "E03", "F01", "F02", "F03", "F04"), codes(sorted));
+        assertEquals("F03", fresh.getAll().get(0).getCode());
     }
 
     @Test
-    void sortByCodeOnEmptyStoreDoesNothing() {
-        ProductStore empty = new ProductStore();
+    void m2CollectionsRemoveF02AddDuplicateE01FindE99() {
+        ProductStore fresh = m2CollectionsStore();
 
-        empty.sortByCode();
+        assertTrue(fresh.remove("F02"));
+        assertFalse(fresh.add(TestProducts.of("E01", "Nồi cơm điện", 1, "1500000")));
 
-        assertEquals(0, empty.toArray().length);
+        assertEquals(List.of("F01", "C01", "E01", "E02"), codes(fresh.getAll()));
+        assertNull(fresh.findByCode("E99"));
     }
 
-    private static void assertCodes(Product[] items, String... expected) {
-        assertEquals(expected.length, items.length);
-        for (int i = 0; i < expected.length; i++) {
-            assertEquals(expected[i], items[i].getCode());
-        }
+    @Test
+    void removingF02DoesNotAffectFreshFixture() {
+        m2CollectionsStore().remove("F02");
+
+        assertEquals("F02", m2CollectionsStore().findByCode("F02").getCode());
     }
 
     @Test
@@ -167,13 +167,6 @@ class ProductStoreTest {
     }
 
     @Test
-    void indexOfUsesNormalizedCode() {
-        assertEquals(0, store.indexOf(" f01 "));
-        assertEquals(2, store.indexOf("e01"));
-        assertEquals(-1, store.indexOf("F02"));
-    }
-
-    @Test
     void newStoreKeepsTwoProductsAfterLowercaseDuplicate() {
         ProductStore fresh = new ProductStore();
 
@@ -181,35 +174,25 @@ class ProductStoreTest {
         assertTrue(fresh.add(TestProducts.of("C01", "Bát sứ Minh Long", 60, "45000")));
         assertFalse(fresh.add(TestProducts.of("f01", "Sữa chua", 5, "10000")));
 
-        Product[] items = fresh.toArray();
-        assertEquals(2, items.length);
-        assertEquals("F01", items[0].getCode());
-        assertEquals("C01", items[1].getCode());
+        assertEquals(List.of("F01", "C01"), codes(fresh.getAll()));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"SỮA", "sữa", "  sữa   TƯƠI ", "vinamilk"})
     void findsByNameIgnoringCaseAndSpaces(String keyword) {
-        Product[] matches = store.findByName(keyword);
-
-        assertEquals(1, matches.length);
-        assertEquals("F01", matches[0].getCode());
+        assertEquals(List.of("F01"), codes(store.findByName(keyword)));
     }
 
     @Test
     void findByNameReturnsAllMatchesInOrder() {
         store.add(TestProducts.of("F02", "Sữa chua", 5, "10000"));
 
-        Product[] matches = store.findByName("sữa");
-
-        assertEquals(2, matches.length);
-        assertEquals("F01", matches[0].getCode());
-        assertEquals("F02", matches[1].getCode());
+        assertEquals(List.of("F01", "F02"), codes(store.findByName("sữa")));
     }
 
     @Test
-    void findByNameReturnsEmptyArrayWhenNothingMatches() {
-        assertEquals(0, store.findByName("bánh").length);
+    void findByNameReturnsEmptyListWhenNothingMatches() {
+        assertTrue(store.findByName("bánh").isEmpty());
     }
 
     @ParameterizedTest
@@ -240,11 +223,10 @@ class ProductStoreTest {
     }
 
     @Test
-    void toArrayReturnsCopy() {
-        Product[] items = store.toArray();
-        items[0] = null;
+    void getAllReturnsCopy() {
+        store.getAll().clear();
 
-        assertEquals("F01", store.toArray()[0].getCode());
+        assertEquals(List.of("F01", "C01", "E01"), codes(store.getAll()));
         assertEquals(3, store.size());
     }
 }

@@ -15,6 +15,7 @@ mvn -q compile exec:java  # run com.minimarket.Main
 mvn -q compile exec:java -Dexec.args=store-demo   # Bài 3.1: add F01, C01, f01 to a new store
 mvn -q compile exec:java -Dexec.args=sort-demo    # Bài 3.4: add 10 products, remove C03, sort by code
 mvn -q compile exec:java -Dexec.args=report-demo  # Bài 3.5: stock report with Clock.fixed on 12/10/2026
+mvn -q compile exec:java -Dexec.args=collections-demo  # Bài 6.1: M2-collections, remove F02, add E01 again, find E99
 java demos/ShadowingDemo.java
 ```
 
@@ -28,8 +29,8 @@ java demos/ShadowingDemo.java
 
 ## Bài 2 — Control statements (console menu)
 
-`Main` starts `MarketApp`, a `do-while` + `switch` menu seeded with fixture M1-menu
-(F01 Sữa tươi Vinamilk 20 × 32000, C01 Bát sứ Minh Long 0 × 45000, E01 Nồi cơm điện 7 × 1500000):
+`Main` starts `MarketApp`, a `do-while` + `switch` menu seeded with fixture M2-collections
+(F01 10 × 30000, F02 5 × 15000, C01 60 × 120000, E01 2 × 1500000, E02 8 × 450000):
 
 | Option | Action |
 |---|---|
@@ -81,3 +82,13 @@ Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is r
 - The title ends with the time formatted `dd/MM/yyyy HH:mm XXX`.
 - `report-demo` uses `Clock.fixed(2026-10-12T00:00:00Z)`: title `12/10/2026 07:00 +07:00`, `C01 … lưu kho 41 ngày`, `F01 … quá hạn 7 ngày` — the same output on any day.
 - The menu uses the system clock through the same `StockReport`, which is now the only source of "today" in `MarketApp`.
+
+## Bài 6 — Collections, Generics & Lambda
+
+### Bài 1 — Store from array to Map and List
+
+- `ProductStore` and `InMemoryProductRepository` keep products in a `LinkedHashMap<String, Product>` keyed by canonical code: lookup by code, no duplicate keys, insertion order kept when listing.
+- `getAll()` / `findAll()` / `findByName()` return a new `List<Product>` (a copy of the container; the `Product` objects are shared).
+- `Taxable.totalVat(Collection<? extends Taxable>)`, `InventoryReport`, `StockReport` and the menu take `List<Product>`; `src/main` no longer uses `Product[]`.
+- `sort-demo` sorts a copy from `getAll()` with `Comparator.comparing(Product::getCode)`; the store keeps insertion order.
+- `collections-demo` loads M2-collections, removes F02, adds E01 again (`Mã đã tồn tại: E01`), prints F01, C01, E01, E02 and `Không tìm thấy E99`.

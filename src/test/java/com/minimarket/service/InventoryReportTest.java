@@ -13,6 +13,7 @@ import com.minimarket.model.Product;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.math.RoundingMode;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class InventoryReportTest {
@@ -22,12 +23,12 @@ class InventoryReportTest {
         assertEquals(0, new BigDecimal(expected).compareTo(actual), "actual: " + actual);
     }
 
-    private static Product[] m1Fixture() {
-        return new Product[] {
+    private static List<Product> m1Fixture() {
+        return List.of(
             TestProducts.of("F01", "Fresh milk", 20, "32000"),
             TestProducts.of("C01", "Ceramic bowl", 0, "45000"),
             TestProducts.of("E01", "Electric kettle", 7, "1500000")
-        };
+        );
     }
 
     @Test
@@ -37,12 +38,12 @@ class InventoryReportTest {
 
     @Test
     void totalInventoryValueOfEmptyArrayIsZero() {
-        assertAmount("0", InventoryReport.totalInventoryValue(new Product[0]));
+        assertAmount("0", InventoryReport.totalInventoryValue(List.of()));
     }
 
     @Test
     void totalInventoryValueKeepsDecimalScale() {
-        Product[] items = {TestProducts.of("F02", "Rice bag", 3, "12500.50")};
+        List<Product> items = List.of(TestProducts.of("F02", "Rice bag", 3, "12500.50"));
 
         BigDecimal total = InventoryReport.totalInventoryValue(items);
 
@@ -58,22 +59,22 @@ class InventoryReportTest {
 
     @Test
     void totalVatByTypeMatchesM2InheritanceFixture() {
-        Product[] items = {
+        List<Product> items = List.of(
             TestProducts.of("F01", "Fresh milk", 12, "32000"),
             TestProducts.of("C01", "Ceramic bowl", 60, "45000"),
             TestProducts.of("E01", "Electric kettle", 2, "1290000")
-        };
+        );
 
         assertAmount("547200", InventoryReport.totalVat(items));
     }
 
     @Test
     void vatLinesShowCodeTypeRateAmountAndTotal() {
-        Product[] items = {
+        List<Product> items = List.of(
             TestProducts.of("F01", "Fresh milk", 12, "32000"),
             TestProducts.of("C01", "Ceramic bowl", 60, "45000"),
             TestProducts.of("E01", "Electric kettle", 2, "1290000")
-        };
+        );
 
         assertArrayEquals(new String[] {
             "F01 | FOOD | VAT 5% | 19,200",
@@ -98,12 +99,12 @@ class InventoryReportTest {
     @Test
     void reportLinesUseOneFormatForEveryType() {
         LocalDate today = LocalDate.of(2026, 10, 12);
-        Product[] items = {
+        List<Product> items = List.of(
             new Food("F01", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"),
                     LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 5), "Vinamilk"),
             new Crockery("C01", "Bát sứ Minh Long", 60, new BigDecimal("45000"), "Minh Long", LocalDate.of(2026, 9, 1)),
             new Electronics("E01", "Nồi cơm điện", 2, new BigDecimal("1290000"), 12, new BigDecimal("0.7"))
-        };
+        );
         String[] labels = {"khó bán", "bán chậm", "bán được"};
         String[] amounts = {"19,200", "270,000", "258,000"};
 
@@ -111,7 +112,7 @@ class InventoryReportTest {
 
         assertEquals(3, lines.length);
         for (int i = 0; i < lines.length; i++) {
-            assertTrue(lines[i].startsWith(items[i].getCode() + " "), lines[i]);
+            assertTrue(lines[i].startsWith(items.get(i).getCode() + " "), lines[i]);
             assertEquals(lines[0].indexOf(labels[0]), lines[i].indexOf(labels[i]), lines[i]);
             assertEquals(lines[0].indexOf(amounts[0]) + amounts[0].length(),
                     lines[i].indexOf(amounts[i]) + amounts[i].length(), lines[i]);
@@ -141,10 +142,10 @@ class InventoryReportTest {
 
     @Test
     void totalQuantityDoesNotOverflowInt() {
-        Product[] items = {
+        List<Product> items = List.of(
             TestProducts.of("F01", "Fresh milk", Integer.MAX_VALUE, "1"),
             TestProducts.of("F02", "Bread", Integer.MAX_VALUE, "1")
-        };
+        );
 
         assertEquals(2L * Integer.MAX_VALUE, InventoryReport.totalQuantity(items));
     }
@@ -156,12 +157,12 @@ class InventoryReportTest {
 
     @Test
     void lowStockCountExcludesBoundaries() {
-        Product[] items = {
+        List<Product> items = List.of(
             TestProducts.of("F01", "Zero", 0, "1"),
             TestProducts.of("F02", "One", 1, "1"),
             TestProducts.of("F03", "Nine", 9, "1"),
             TestProducts.of("F04", "Ten", 10, "1")
-        };
+        );
 
         assertEquals(2, InventoryReport.lowStockCount(items));
     }
@@ -177,10 +178,10 @@ class InventoryReportTest {
 
     @Test
     void totalVatSumsRoundedLines() {
-        Product[] items = {
+        List<Product> items = List.of(
             TestProducts.of("F03", "Candy", 1, "10"),
             TestProducts.of("F04", "Gum", 1, "10")
-        };
+        );
 
         BigDecimal roundedTotal = InventoryReport.totalInventoryValue(items)
                 .multiply(FOOD_VAT)

@@ -5,7 +5,6 @@ import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
-import com.minimarket.model.SaleEvaluable;
 import com.minimarket.repository.InMemoryProductRepository;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.ProductStore;
@@ -17,8 +16,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -29,6 +29,7 @@ public class Main {
         String mode = args.length > 0 ? args[0] : "";
         switch (mode) {
             case "store-demo" -> runStoreDemo();
+            case "collections-demo" -> runCollectionsDemo();
             case "sort-demo" -> runSortDemo();
             case "report-demo" -> runReportDemo();
             case "inheritance-demo" -> runInheritanceDemo();
@@ -41,11 +42,9 @@ public class Main {
 
     private static ProductRepository seededRepository() {
         ProductRepository repo = new InMemoryProductRepository();
-        repo.add(new Food("F01", "Sữa tươi Vinamilk", 20, new BigDecimal("32000"),
-                LocalDate.of(2026, 7, 15), LocalDate.of(2027, 1, 15), "Vinamilk"));
-        repo.add(new Crockery("C01", "Bát sứ Minh Long", 0, new BigDecimal("45000"),
-                "Minh Long", LocalDate.of(2026, 10, 1)));
-        repo.add(new Electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"), 12, new BigDecimal("0.7")));
+        for (Product product : m2Collections()) {
+            repo.add(product);
+        }
         return repo;
     }
 
@@ -57,31 +56,46 @@ public class Main {
         printAll(store);
     }
 
+    private static void runCollectionsDemo() {
+        ProductStore store = new ProductStore();
+        for (Product product : m2Collections()) {
+            store.add(product);
+        }
+        System.out.println(store.remove("F02") ? "Đã xóa F02" : "Không tìm thấy F02");
+        addAndReport(store, "E01", "Nồi cơm điện", 1, "1500000");
+        printAll(store);
+        Product found = store.findByCode("E99");
+        System.out.println(found == null ? "Không tìm thấy E99" : found.display());
+    }
+
     private static void runSortDemo() {
         ProductStore store = new ProductStore();
         String[] codes = {"F03", "E02", "C02", "F01", "E01", "C03", "F02", "C01", "E03", "F04"};
         for (String code : codes) {
             addAndReport(store, code, "Hàng " + code, 1, "1000");
         }
-        System.out.println("Số hàng: " + store.size() + ", sức chứa: " + store.capacity());
+        System.out.println("Số hàng: " + store.size());
         System.out.println(store.remove("C03") ? "Đã xóa C03" : "Không tìm thấy C03");
         printAll(store);
-        store.sortByCode();
+        List<Product> sorted = store.getAll();
+        sorted.sort(Comparator.comparing(Product::getCode));
         System.out.println("Sau khi sắp xếp theo mã:");
-        printAll(store);
+        for (Product product : sorted) {
+            System.out.println(product.display());
+        }
     }
 
     private static void runReportDemo() {
         Clock fixed = Clock.fixed(Instant.parse("2026-10-12T00:00:00Z"), StockReport.ZONE);
         StockReport report = new StockReport(fixed);
-        Product[] items = {
+        List<Product> items = List.of(
             new Crockery("C01", "Bát sứ Minh Long", 60, new BigDecimal("45000"), "Minh Long", LocalDate.of(2026, 9, 1)),
             new Food("F01", "Sữa tươi Vinamilk", 12, new BigDecimal("32000"),
                     LocalDate.of(2026, 9, 5), LocalDate.of(2026, 10, 5), "Vinamilk"),
             new Food("F02", "Bánh mì", 5, new BigDecimal("15000"),
                     LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 20), "Kinh Đô"),
             new Electronics("E01", "Nồi cơm điện", 7, new BigDecimal("1500000"), 12, new BigDecimal("0.7"))
-        };
+        );
         System.out.println(report.title());
         for (String line : report.lines(items)) {
             System.out.println(line);
@@ -103,21 +117,21 @@ public class Main {
             System.out.println("Lỗi: " + e.getMessage());
         }
         printAll(store);
-        for (String line : InventoryReport.vatLines(store.toArray())) {
+        for (String line : InventoryReport.vatLines(store.getAll())) {
             System.out.println(line);
         }
-        for (String line : InventoryReport.reportLines(store.toArray(), DEMO_TODAY)) {
+        for (String line : InventoryReport.reportLines(store.getAll(), DEMO_TODAY)) {
             System.out.println(line);
         }
-        for (Product product : store.toArray()) {
+        for (Product product : store.getAll()) {
             System.out.println(product + " - " + InventoryReport.describe(product));
         }
         Product sameCode = sample("f01", "Sữa chua", 1, new BigDecimal("10000"));
         System.out.println(sameCode.equals(store.findByCode("F01")));
     }
 
-    private static Product[] m2Collections() {
-        return new Product[] {
+    private static List<Product> m2Collections() {
+        return List.of(
             new Food("F01", "Sữa tươi", 10, new BigDecimal("30000"),
                     LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 20), "Vinamilk"),
             new Food("F02", "Bánh mì", 5, new BigDecimal("15000"),
@@ -125,11 +139,11 @@ public class Main {
             new Crockery("C01", "Bộ chén sứ", 60, new BigDecimal("120000"), "Minh Long", LocalDate.of(2026, 9, 20)),
             new Electronics("E01", "Nồi cơm điện", 2, new BigDecimal("1500000"), 12, new BigDecimal("0.7")),
             new Electronics("E02", "Quạt điện", 8, new BigDecimal("450000"), 12, new BigDecimal("0.05"))
-        };
+        );
     }
 
     private static void runInterfaceDemo() {
-        Product[] products = m2Collections();
+        List<Product> products = m2Collections();
         for (String line : InventoryReport.vatLines(products)) {
             System.out.println(line);
         }
@@ -137,11 +151,10 @@ public class Main {
         printSaleReport(products, LocalDate.of(2026, 10, 25));
     }
 
-    private static void printSaleReport(Product[] products, LocalDate today) {
-        SaleEvaluable[] items = products;
+    private static void printSaleReport(List<Product> products, LocalDate today) {
         System.out.println("Mức bán ngày " + today + ":");
-        for (int i = 0; i < items.length; i++) {
-            System.out.println(products[i].getCode() + " → " + items[i].evaluateSale(today));
+        for (Product product : products) {
+            System.out.println(product.getCode() + " → " + product.evaluateSale(today));
         }
     }
 
@@ -156,10 +169,10 @@ public class Main {
     }
 
     private static void runComparatorDemo() {
-        Product[] products = Arrays.copyOf(m2Collections(), 6);
-        products[5] = new Food("F03", "Bánh quy", 20, new BigDecimal("30000"),
-                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 3, 1), "Kinh Đô");
-        Arrays.sort(products, ProductComparators.REPORT);
+        List<Product> products = new ArrayList<>(m2Collections());
+        products.add(new Food("F03", "Bánh quy", 20, new BigDecimal("30000"),
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 3, 1), "Kinh Đô"));
+        products.sort(ProductComparators.REPORT);
         for (Product product : products) {
             System.out.println(product.getType() + " | " + product.getCode() + " | "
                     + product.getUnitPrice().toPlainString());
@@ -168,9 +181,9 @@ public class Main {
         System.out.println("TreeSet theo giá rồi mã: " + treeSetSize(products, ProductComparators.BY_PRICE_THEN_CODE));
     }
 
-    private static int treeSetSize(Product[] products, Comparator<Product> comparator) {
+    private static int treeSetSize(List<Product> products, Comparator<Product> comparator) {
         Set<Product> set = new TreeSet<>(comparator);
-        set.addAll(Arrays.asList(products));
+        set.addAll(products);
         return set.size();
     }
 
@@ -192,7 +205,7 @@ public class Main {
     }
 
     private static void printAll(ProductStore store) {
-        for (Product product : store.toArray()) {
+        for (Product product : store.getAll()) {
             System.out.println(product.display());
         }
     }
