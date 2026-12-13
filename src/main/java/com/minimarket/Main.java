@@ -8,8 +8,10 @@ import com.minimarket.model.ProductCodes;
 import com.minimarket.repository.InMemoryProductRepository;
 import com.minimarket.repository.ProductRepository;
 import com.minimarket.repository.ProductStore;
+import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.ProductComparators;
+import com.minimarket.service.ProductFilters;
 import com.minimarket.service.StockReport;
 import com.minimarket.ui.ConsoleMenu;
 import java.math.BigDecimal;
@@ -30,6 +32,7 @@ public class Main {
         switch (mode) {
             case "store-demo" -> runStoreDemo();
             case "collections-demo" -> runCollectionsDemo();
+            case "filter-demo" -> runFilterDemo();
             case "sort-demo" -> runSortDemo();
             case "report-demo" -> runReportDemo();
             case "inheritance-demo" -> runInheritanceDemo();
@@ -66,6 +69,23 @@ public class Main {
         printAll(store);
         Product found = store.findByCode("E99");
         System.out.println(found == null ? "Không tìm thấy E99" : found.display());
+    }
+
+    private static void runFilterDemo() {
+        List<Product> all = m2Collections();
+        printCodes("Sắp hết", CollectionUtils.filter(all, ProductFilters.LOW_STOCK));
+        printCodes("Hết hạn", CollectionUtils.filter(all, ProductFilters.expired(DEMO_TODAY)));
+        printCodes("Điện máy sắp hết",
+                CollectionUtils.filter(all, ProductFilters.ELECTRONICS.and(ProductFilters.LOW_STOCK)));
+        System.out.println("Số chẵn: " + CollectionUtils.filter(List.of(1, 2, 3, 4), n -> n % 2 == 0));
+    }
+
+    private static void printCodes(String title, List<Product> products) {
+        List<String> codes = new ArrayList<>();
+        for (Product product : products) {
+            codes.add(product.getCode());
+        }
+        System.out.println(title + ": " + codes);
     }
 
     private static void runSortDemo() {

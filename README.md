@@ -16,6 +16,7 @@ mvn -q compile exec:java -Dexec.args=store-demo   # Bài 3.1: add F01, C01, f01 
 mvn -q compile exec:java -Dexec.args=sort-demo    # Bài 3.4: add 10 products, remove C03, sort by code
 mvn -q compile exec:java -Dexec.args=report-demo  # Bài 3.5: stock report with Clock.fixed on 12/10/2026
 mvn -q compile exec:java -Dexec.args=collections-demo  # Bài 6.1: M2-collections, remove F02, add E01 again, find E99
+mvn -q compile exec:java -Dexec.args=filter-demo       # Bài 6.2: generic filter with Predicate on 12/10/2026
 java demos/ShadowingDemo.java
 ```
 
@@ -42,6 +43,7 @@ java demos/ShadowingDemo.java
 | 6 | Sales rating per product, using `LocalDate.now()` read only in `MarketApp` |
 | 7 | Find by name (Bài 3) |
 | 8 | Expiry and storage report (Bài 3) |
+| 9 | Filter products: low stock, expired, low stock electronics (Bài 6) |
 | 0 | Exit |
 
 Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is re-asked instead of crashing.
@@ -92,3 +94,10 @@ Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is r
 - `Taxable.totalVat(Collection<? extends Taxable>)`, `InventoryReport`, `StockReport` and the menu take `List<Product>`; `src/main` no longer uses `Product[]`.
 - `sort-demo` sorts a copy from `getAll()` with `Comparator.comparing(Product::getCode)`; the store keeps insertion order.
 - `collections-demo` loads M2-collections, removes F02, adds E01 again (`Mã đã tồn tại: E01`), prints F01, C01, E01, E02 and `Không tìm thấy E99`.
+
+### Bài 2 — Generic filter with Predicate
+
+- `CollectionUtils.filter(List<T>, Predicate<T>)` returns a new list of the items that match, in the original order.
+- `ProductFilters.LOW_STOCK` (0 < qty < 10, same rule as `lowStockCount`), `ProductFilters.ELECTRONICS`, and `ProductFilters.expired(today)` (today is passed in, not read inside).
+- Menu option 9 `Lọc hàng`: 1 low stock, 2 expired, 3 low stock electronics (`ELECTRONICS.and(LOW_STOCK)`).
+- `filter-demo` on M2-collections with today 2026-10-12: low stock `[F02, E01, E02]`, expired `[F02]`, low stock electronics `[E01, E02]`, even numbers `[2, 4]`.

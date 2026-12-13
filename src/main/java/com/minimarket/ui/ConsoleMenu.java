@@ -7,7 +7,9 @@ import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
 import com.minimarket.model.ProductType;
 import com.minimarket.repository.ProductRepository;
+import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
+import com.minimarket.service.ProductFilters;
 import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
+import java.util.function.Predicate;
 
 public class ConsoleMenu {
     static final DateTimeFormatter CONSOLE_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
@@ -64,6 +67,7 @@ public class ConsoleMenu {
                 6. Báo cáo mức bán
                 7. Tìm theo tên
                 8. Báo cáo hạn dùng và lưu kho
+                9. Lọc hàng
                 0. Thoát""");
     }
 
@@ -92,6 +96,9 @@ public class ConsoleMenu {
                 break;
             case 8:
                 printStockReport();
+                break;
+            case 9:
+                filterProducts();
                 break;
             case 0:
                 System.out.println("Tạm biệt!");
@@ -235,6 +242,24 @@ public class ConsoleMenu {
             System.out.println(product.getCode() + " | " + product.getName() + " | "
                     + product.evaluateSale(today));
         }
+    }
+
+    private void filterProducts() {
+        System.out.println("""
+                1. Sắp hết
+                2. Hết hạn
+                3. Điện máy sắp hết""");
+        Predicate<Product> condition = switch (readInt("Chọn bộ lọc: ", 1, 3)) {
+            case 1 -> ProductFilters.LOW_STOCK;
+            case 2 -> ProductFilters.expired(today());
+            default -> ProductFilters.ELECTRONICS.and(ProductFilters.LOW_STOCK);
+        };
+        List<Product> matches = CollectionUtils.filter(repo.findAll(), condition);
+        if (matches.isEmpty()) {
+            System.out.println("Không có hàng phù hợp");
+            return;
+        }
+        System.out.print(productTable(matches));
     }
 
     private void printStockReport() {
