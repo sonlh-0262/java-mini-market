@@ -21,6 +21,8 @@ mvn -q compile exec:java -Dexec.args=lambda-demo       # Bài 6.3: sort with met
 mvn -q compile exec:java -Dexec.args=generic-demo      # Bài 6.4: Repository<T>, addAll(List<Food>)
 mvn -q compile exec:java -Dexec.args=stats-demo        # Bài 6.5: Stream statistics on 12/10/2026
 java demos/ShadowingDemo.java
+mvn -q compile exec:java -Dexec.args=csv-debug  # Bài 8.5: stack trace of the first bad line in data/products.csv
+java demos/SuppressedDemo.java                   # Bài 8.5: two AutoCloseable resources throwing on close
 ```
 
 ## Milestone M1
@@ -180,3 +182,10 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 - Extension: `inspectProducts(file, today)` returns `ImportResult(accepted, errors)`; each `ImportError(line, message, cause)` keeps the `MiniMarketException` (and its own cause) for debugging. `importProducts` is built on it and fails on the first error.
 - Menu option 12 `Xuất CSV` and 13 `Nhập CSV (thay thế toàn bộ kho)`; Enter uses `data/products.csv`. Import prints every bad line, asks `Thay toàn bộ kho bằng N hàng hợp lệ? (c/k)` and prints `Đã nhập N hàng` only after `replaceAllValidated` succeeds. `data/products.csv` is a sample with the CSV-3 rows plus two bad rows (month 13, price `abc`).
 - `CsvFilesTest` (`@TempDir`): export CSV-3 gives the exact 4 lines; export → import into a new repository compares type, code, name, quantity, price (`compareTo`), dates, supplier/manufacturer, warranty and power, plus the sale ratings (F01 khó bán, C01 bán chậm, E01 bán được on 2026-10-12); 11 bad files (wrong header, missing last column, `" f01 "` duplicate, month 13, negative price, comma, quote, future crockery, non-empty extra3, unknown type, empty file) are rejected with the right line number and the old store unchanged; a missing file gives `DataStorageException` with `NoSuchFileException`; a name with a comma or a target that cannot be replaced (a non-empty folder) leaves the old target intact and no temp file; a 10-row file with 3 errors gives 7 accepted rows and errors on lines 5, 7, 10.
+
+### Bài 5 — Exception chaining and suppressed exceptions
+
+- `CsvFiles.parseProductLine` wraps both parse errors (`NumberFormatException`, `DateTimeParseException`, unknown type) and constructor invariant errors (`IllegalArgumentException`, e.g. expiry before manufacture) into `CsvFormatException(message, e)`, so the original error stays as `getCause()`.
+- Debug mode `csv-debug [file]` (default `data/products.csv`) runs `inspectProducts` and calls `errors().get(0).cause().printStackTrace()`: for the month-13 line it prints `CsvFormatException` followed by `Caused by: java.time.format.DateTimeParseException`. The normal menu only prints `Dòng N: message`, never a stack trace.
+- `demos/SuppressedDemo.java` opens two `AutoCloseable` resources A and B whose `close()` throws, inside a try body that also throws. Output: `Mở A`, `Mở B`, `Đóng B`, `Đóng A`, `Bắt: lỗi trong thân try`, then `suppressed: close lỗi: B` and `suppressed: close lỗi: A` (resources close in reverse order; the body exception stays primary and the close errors are attached with `addSuppressed`).
+- `CsvFilesTest.parseProductLineKeepsCauseOfParseAndConstructorErrors` checks both causes.

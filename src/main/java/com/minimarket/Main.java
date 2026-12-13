@@ -1,5 +1,9 @@
 package com.minimarket;
 
+import com.minimarket.exception.MiniMarketException;
+import com.minimarket.io.CsvFiles;
+import com.minimarket.io.ImportError;
+import com.minimarket.io.ImportResult;
 import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
@@ -16,6 +20,7 @@ import com.minimarket.service.ProductFilters;
 import com.minimarket.service.StockReport;
 import com.minimarket.ui.ConsoleMenu;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -44,7 +49,23 @@ public class Main {
             case "interface-demo" -> runInterfaceDemo();
             case "repository-demo" -> runRepositoryDemo();
             case "comparator-demo" -> runComparatorDemo();
+            case "csv-debug" -> runCsvDebug(args.length > 1 ? args[1] : "data/products.csv");
             default -> new ConsoleMenu(seededRepository()).run();
+        }
+    }
+
+    private static void runCsvDebug(String file) {
+        try {
+            ImportResult result = CsvFiles.inspectProducts(Path.of(file), DEMO_TODAY);
+            if (result.errors().isEmpty()) {
+                System.out.println("Không có dòng lỗi trong " + file);
+                return;
+            }
+            ImportError first = result.errors().get(0);
+            System.out.println("Dòng " + first.line() + ": " + first.message());
+            first.cause().printStackTrace();
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
         }
     }
 

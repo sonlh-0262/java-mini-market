@@ -155,6 +155,18 @@ class CsvFilesTest {
     }
 
     @Test
+    void parseProductLineKeepsCauseOfParseAndConstructorErrors() {
+        CsvFormatException badDate = assertThrows(CsvFormatException.class,
+                () -> CsvFiles.parseProductLine(FOOD_ROW.replace("2026-10-05", "2026-13-01"), TestProducts.TODAY));
+        CsvFormatException badInvariant = assertThrows(CsvFormatException.class,
+                () -> CsvFiles.parseProductLine(FOOD_ROW.replace("2026-10-05", "2026-08-01"), TestProducts.TODAY));
+
+        assertInstanceOf(DateTimeParseException.class, badDate.getCause());
+        assertInstanceOf(IllegalArgumentException.class, badInvariant.getCause());
+        assertEquals("Hạn dùng không được trước ngày sản xuất", badInvariant.getCause().getMessage());
+    }
+
+    @Test
     void missingFileIsReportedAsDataStorageError() {
         DataStorageException e = assertThrows(DataStorageException.class,
                 () -> CsvFiles.importProducts(dir.resolve("missing.csv"), TestProducts.TODAY));
