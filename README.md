@@ -202,6 +202,17 @@ javac Ledger.java StockLedger.java UnsafeStockLedger.java StockLedgerDemo.java &
 javac LockOrderDemo.java && java LockOrderDemo
 ```
 
+### Bài 1 — Background autosave thread (B2)
+
+- `ProductService` owns one `inventoryLock`. `add`, `replaceAllValidated`, `updateQuantity` and the new `snapshotCsv()` all run inside `synchronized (inventoryLock)`. `snapshotCsv()` turns every product into an immutable CSV line while holding the lock, so the snapshot never mixes old and new values. The menu is the only thread that writes, and all its writes go through this lock.
+- `CsvFiles.snapshotLines(products)` builds the 8-column rows; `CsvFiles.writeSnapshot(target, rows)` writes header + rows to a temp file and `ATOMIC_MOVE`s it over the target. `exportProducts` now calls these two methods (same behaviour as Bài 8).
+- `task.SnapshotWriter(productService)`: `saveSnapshot(file)` takes its own `ReentrantLock saveLock`, captures `snapshotCsv()` and writes it outside `inventoryLock`. Lock order is always `saveLock` → `inventoryLock`. Autosave and the final save use the same writer, so an old snapshot can never be written after a newer one. The background thread never reads the repository directly.
+- `task.AutoSaveTask`: sleeps `interval` (5 seconds in the app), then saves; a failed save (`DataStorageException`, which wraps the `IOException`) is reported as `[auto-save] Lưu thất bại: ...` and the loop keeps going; `InterruptedException` restores the interrupt flag and ends `run()`.
+- `task.AutoSaver` runs the task on a non-daemon thread named `auto-save` (no priority change). `stop(timeout)` interrupts the worker, joins it with the timeout and checks `isAlive()`. Only when the worker has really stopped does it write the final snapshot with the same writer and report `Đã lưu N mặt hàng vào data/autosave.csv`. If the worker is still alive, or the final save fails, it reports that and returns `false`.
+- `Main` starts `AutoSaver` with `data/autosave.csv` (ignored by git), runs the menu with the same `ProductService`, and calls `stop` in `finally` when the menu ends, so no more changes can arrive.
+- Manual run: the menu keeps answering while `[auto-save] Đã lưu 5 mặt hàng` appears every 5 seconds; option 11 F01 +3, then 0 prints `Đã lưu 5 mặt hàng vào data\autosave.csv` and the file has F01 = 13.
+- `SnapshotWriterTest`: a snapshot has the header and 5 rows and imports back; while another thread adds 1 to F01 a thousand times, 50 snapshots in a row all import with 5 products and F01 never goes down. `AutoSaverTest`: two periodic saves, then F01 +5, `stop` returns `true` and the file has F01 = 15; a target that cannot be replaced reports `[auto-save] Lưu thất bại` and `stop` returns `false` with `Chưa lưu được dữ liệu cuối`; a worker blocked on a monitor (not interruptible) is still alive after the timeout, so `stop` returns `false` and nothing claims the data was saved.
+
 ### Bài 2 — Race condition when importing stock
 
 - `StockCounter` (in `demos/`, separate from `Product`): `addStock` and `getQuantity` are `synchronized`; `addStock` rejects `amount <= 0` and uses `Math.addExact`, so overflow throws before the field changes.

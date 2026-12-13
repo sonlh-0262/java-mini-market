@@ -17,11 +17,15 @@ import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryStats;
 import com.minimarket.service.ProductComparators;
 import com.minimarket.service.ProductFilters;
+import com.minimarket.service.ProductService;
 import com.minimarket.service.StockReport;
+import com.minimarket.task.AutoSaver;
+import com.minimarket.task.SnapshotWriter;
 import com.minimarket.ui.ConsoleMenu;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -33,6 +37,9 @@ import java.util.TreeSet;
 
 public class Main {
     private static final LocalDate DEMO_TODAY = LocalDate.of(2026, 10, 12);
+    private static final Path AUTOSAVE_FILE = Path.of("data/autosave.csv");
+    private static final Duration AUTOSAVE_INTERVAL = Duration.ofSeconds(5);
+    private static final Duration STOP_TIMEOUT = Duration.ofSeconds(5);
 
     public static void main(String[] args) {
         String mode = args.length > 0 ? args[0] : "";
@@ -50,7 +57,20 @@ public class Main {
             case "repository-demo" -> runRepositoryDemo();
             case "comparator-demo" -> runComparatorDemo();
             case "csv-debug" -> runCsvDebug(args.length > 1 ? args[1] : "data/products.csv");
-            default -> new ConsoleMenu(seededRepository()).run();
+            default -> runMenu();
+        }
+    }
+
+    private static void runMenu() {
+        Repository<Product> repo = seededRepository();
+        ProductService service = new ProductService(repo);
+        AutoSaver autoSaver = new AutoSaver(new SnapshotWriter(service), AUTOSAVE_FILE, AUTOSAVE_INTERVAL,
+                System.out::println);
+        autoSaver.start();
+        try {
+            new ConsoleMenu(repo, service).run();
+        } finally {
+            autoSaver.stop(STOP_TIMEOUT);
         }
     }
 

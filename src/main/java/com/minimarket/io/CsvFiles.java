@@ -48,10 +48,18 @@ public final class CsvFiles {
     }
 
     public static void exportProducts(Path target, Collection<Product> products) throws MiniMarketException {
+        writeSnapshot(target, snapshotLines(products));
+    }
+
+    public static List<String> snapshotLines(Collection<Product> products) throws CsvFormatException {
         List<String> rows = new ArrayList<>();
         for (Product p : products) {
             rows.add(toCsvLine(p));
         }
+        return List.copyOf(rows);
+    }
+
+    public static void writeSnapshot(Path target, List<String> rows) throws DataStorageException {
         Path absolute = target.toAbsolutePath();
         Path temp = null;
         try {

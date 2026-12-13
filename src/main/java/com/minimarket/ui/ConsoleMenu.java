@@ -44,11 +44,15 @@ public class ConsoleMenu {
     private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
     public ConsoleMenu(Repository<Product> repo) {
-        if (repo == null) {
+        this(repo, new ProductService(repo));
+    }
+
+    public ConsoleMenu(Repository<Product> repo, ProductService productService) {
+        if (repo == null || productService == null) {
             throw new IllegalArgumentException("Kho lưu trữ không được để trống");
         }
         this.repo = repo;
-        this.productService = new ProductService(repo);
+        this.productService = productService;
     }
 
     public void run() {
