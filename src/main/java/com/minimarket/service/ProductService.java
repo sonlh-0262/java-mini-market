@@ -73,6 +73,12 @@ public class ProductService {
         }
     }
 
+    public List<ReportRow> reportSnapshot(LocalDate today) {
+        synchronized (inventoryLock) {
+            return repo.findAll().stream().map(p -> ReportRow.of(p, today)).toList();
+        }
+    }
+
     private Product findByCode(String code) throws MiniMarketException {
         String canonical;
         try {

@@ -54,15 +54,16 @@ class AutoSaverTest {
         service.updateQuantity("F01", 5);
 
         assertTrue(saver.stop(TIMEOUT));
+        assertTrue(saver.isTerminated());
         assertEquals("Đã lưu 5 mặt hàng vào " + file, messages.get(messages.size() - 1));
         assertEquals(15, CsvFiles.importProducts(file, TestProducts.TODAY).get(0).getQuantity());
     }
 
     @Test
-    void failedSavesAreReportedAndExitDoesNotClaimSaved() throws Exception {
+    void failedSaveIsReportedScheduleKeepsRunningAndExitDoesNotClaimSaved() throws Exception {
         Path target = dir.resolve("autosave.csv");
         Files.createDirectories(target.resolve("busy"));
-        CountDownLatch failed = new CountDownLatch(1);
+        CountDownLatch failed = new CountDownLatch(2);
         AutoSaver saver = new AutoSaver(new SnapshotWriter(service), target, INTERVAL, message -> {
             messages.add(message);
             if (message.startsWith("[auto-save] Lưu thất bại")) {
@@ -74,6 +75,7 @@ class AutoSaverTest {
         assertTrue(failed.await(10, TimeUnit.SECONDS));
 
         assertFalse(saver.stop(TIMEOUT));
+        assertTrue(saver.isTerminated());
         assertTrue(messages.get(messages.size() - 1).startsWith("Chưa lưu được dữ liệu cuối"));
         assertTrue(Files.isDirectory(target.resolve("busy")));
     }
