@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class InventoryReportTest {
@@ -133,6 +134,19 @@ class InventoryReportTest {
                 new Electronics("E01", "Tủ lạnh", 1, price, 24, BigDecimal.ONE)));
         assertEquals("Điện máy", InventoryReport.describe(
                 new Electronics("E02", "Quạt", 1, price, 23, BigDecimal.ONE)));
+    }
+
+    @Test
+    void countByTypeOfM2CollectionsIsSortedByTypeName() {
+        Map<String, Integer> counts = InventoryReport.countByType(TestProducts.m2Collections());
+
+        assertEquals(List.of("Crockery", "Electronics", "Food"), List.copyOf(counts.keySet()));
+        assertEquals(Map.of("Crockery", 1, "Electronics", 2, "Food", 2), counts);
+    }
+
+    @Test
+    void countByTypeOfEmptyListIsEmpty() {
+        assertTrue(InventoryReport.countByType(List.of()).isEmpty());
     }
 
     @Test

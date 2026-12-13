@@ -17,6 +17,7 @@ mvn -q compile exec:java -Dexec.args=sort-demo    # Bài 3.4: add 10 products, r
 mvn -q compile exec:java -Dexec.args=report-demo  # Bài 3.5: stock report with Clock.fixed on 12/10/2026
 mvn -q compile exec:java -Dexec.args=collections-demo  # Bài 6.1: M2-collections, remove F02, add E01 again, find E99
 mvn -q compile exec:java -Dexec.args=filter-demo       # Bài 6.2: generic filter with Predicate on 12/10/2026
+mvn -q compile exec:java -Dexec.args=lambda-demo       # Bài 6.3: sort with method references, forEach, count by type
 java demos/ShadowingDemo.java
 ```
 
@@ -101,3 +102,9 @@ Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is r
 - `ProductFilters.LOW_STOCK` (0 < qty < 10, same rule as `lowStockCount`), `ProductFilters.ELECTRONICS`, and `ProductFilters.expired(today)` (today is passed in, not read inside).
 - Menu option 9 `Lọc hàng`: 1 low stock, 2 expired, 3 low stock electronics (`ELECTRONICS.and(LOW_STOCK)`).
 - `filter-demo` on M2-collections with today 2026-10-12: low stock `[F02, E01, E02]`, expired `[F02]`, low stock electronics `[E01, E02]`, even numbers `[2, 4]`.
+
+### Bài 3 — Sort, iterate and count with lambda
+
+- `ProductComparators.BY_CODE`, `BY_PRICE_DESC` and `BY_QUANTITY` use `Comparator.comparing` / `comparingInt` with method references; there is no separate comparator class.
+- `lambda-demo` sorts M2-collections three ways: `[C01, E01, E02, F01, F02]`, `[E01, E02, C01, F01, F02]`, `[E01, F02, E02, F01, C01]`, and prints the list with `forEach`.
+- `InventoryReport.countByType` counts products per class name into a `TreeMap` with `getOrDefault`; the demo prints it through `entrySet()`: `Crockery: 1`, `Electronics: 2`, `Food: 2`.

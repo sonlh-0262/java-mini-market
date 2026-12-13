@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -33,6 +34,7 @@ public class Main {
             case "store-demo" -> runStoreDemo();
             case "collections-demo" -> runCollectionsDemo();
             case "filter-demo" -> runFilterDemo();
+            case "lambda-demo" -> runLambdaDemo();
             case "sort-demo" -> runSortDemo();
             case "report-demo" -> runReportDemo();
             case "inheritance-demo" -> runInheritanceDemo();
@@ -78,6 +80,20 @@ public class Main {
         printCodes("Điện máy sắp hết",
                 CollectionUtils.filter(all, ProductFilters.ELECTRONICS.and(ProductFilters.LOW_STOCK)));
         System.out.println("Số chẵn: " + CollectionUtils.filter(List.of(1, 2, 3, 4), n -> n % 2 == 0));
+    }
+
+    private static void runLambdaDemo() {
+        List<Product> all = new ArrayList<>(m2Collections());
+        all.sort(ProductComparators.BY_CODE);
+        printCodes("Theo mã", all);
+        all.sort(ProductComparators.BY_PRICE_DESC);
+        printCodes("Theo giá giảm dần", all);
+        all.sort(ProductComparators.BY_QUANTITY);
+        printCodes("Theo số lượng", all);
+        all.forEach(p -> System.out.println(p.getCode() + " " + p.getName()));
+        for (Map.Entry<String, Integer> entry : InventoryReport.countByType(all).entrySet()) {
+            System.out.println(entry.getKey() + ": " + entry.getValue());
+        }
     }
 
     private static void printCodes(String title, List<Product> products) {

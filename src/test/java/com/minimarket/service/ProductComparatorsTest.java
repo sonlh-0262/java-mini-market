@@ -37,6 +37,27 @@ class ProductComparatorsTest {
                 products.stream().map(Product::getCode).toList());
     }
 
+    private static List<String> sortedCodes(Comparator<Product> comparator) {
+        List<Product> products = new ArrayList<>(TestProducts.m2Collections());
+        products.sort(comparator);
+        return products.stream().map(Product::getCode).toList();
+    }
+
+    @Test
+    void byCodeMatchesBai5Output() {
+        assertEquals(List.of("C01", "E01", "E02", "F01", "F02"), sortedCodes(ProductComparators.BY_CODE));
+    }
+
+    @Test
+    void byPriceDescMatchesBai5Output() {
+        assertEquals(List.of("E01", "E02", "C01", "F01", "F02"), sortedCodes(ProductComparators.BY_PRICE_DESC));
+    }
+
+    @Test
+    void byQuantityMatchesBai5Output() {
+        assertEquals(List.of("E01", "F02", "E02", "F01", "C01"), sortedCodes(ProductComparators.BY_QUANTITY));
+    }
+
     @Test
     void treeSetByPriceOnlyDropsProductWithSamePrice() {
         assertEquals(5, treeSetSize(ProductComparators.BY_PRICE));

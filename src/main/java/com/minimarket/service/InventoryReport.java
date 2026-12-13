@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 
 public final class InventoryReport {
     public static final int LOW_STOCK_THRESHOLD = 10;
@@ -71,6 +73,15 @@ public final class InventoryReport {
 
     private static String money(BigDecimal amount) {
         return String.format(Locale.ROOT, "%,.0f", amount);
+    }
+
+    public static Map<String, Integer> countByType(List<Product> items) {
+        Map<String, Integer> countByType = new TreeMap<>();
+        for (Product item : items) {
+            String type = item.getClass().getSimpleName();
+            countByType.put(type, countByType.getOrDefault(type, 0) + 1);
+        }
+        return countByType;
     }
 
     public static long totalQuantity(List<Product> items) {
