@@ -48,7 +48,7 @@ class ConsoleMenuTest {
         repo.addAll(TestProducts.m2Collections());
         String input = String.join("\n", "1", "abc", "7", "sữa", "9", "3", "10", "99",
                 "2", "F03", "Bánh quy", "20", "30000", "01/09/2026", "01/03/2027", "Kinh Đô",
-                "2", "e01", "0") + "\n";
+                "2", "e01", "Quạt", "1", "1000", "12", "0.5", "0") + "\n";
 
         runMenu(repo, input);
 
@@ -80,6 +80,31 @@ class ConsoleMenuTest {
         runMenu(repo, String.join("\n", "abc", "-", "99", "9", "x", "7") + "\n");
 
         assertEquals(5, repo.findAll().size());
+    }
+
+    @Test
+    void addingSameCodeTwiceKeepsFirstProduct() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        String input = String.join("\n",
+                "2", "F01", "Sữa tươi", "10", "30000", "01/09/2026", "20/10/2026", "Vinamilk",
+                "2", " f01 ", "Sữa chua", "5", "10000", "01/09/2026", "20/10/2026", "Vinamilk", "0") + "\n";
+
+        runMenu(repo, input);
+
+        assertEquals(1, repo.findAll().size());
+        assertEquals("Sữa tươi", repo.findByCode("F01").orElseThrow().getName());
+    }
+
+    @Test
+    void foodExpiringBeforeManufactureIsNotAdded() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        String input = String.join("\n",
+                "2", "F01", "Sữa tươi", "10", "30000", "01/02/2026", "01/01/2026", "Vinamilk",
+                "2", "F02", "Bánh mì", "-5", "15000", "01/09/2026", "20/10/2026", "Kinh Đô", "0") + "\n";
+
+        runMenu(repo, input);
+
+        assertEquals(0, repo.findAll().size());
     }
 
     private static void runMenu(Repository<Product> repo, String input) {

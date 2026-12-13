@@ -154,3 +154,12 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 - Menu choice, quantity, warranty and filter choice all go through `readInt(prompt)`; every console date goes through `readDate(prompt)`. A filter number other than 1–3 is reported as `Lỗi: Bộ lọc không hợp lệ`.
 - Console dates stay `dd/MM/uuuu` (Bài 3); CSV files use ISO `uuuu-MM-dd` only.
 - `ConsoleMenuTest` drives the menu with `abc`, `-`, `2026-13-01`, `31/02/2026` and checks the product is stored with the valid values; the menu ends normally when the input runs out.
+
+### Bài 2 — Custom exceptions for business errors
+
+- `com.minimarket.exception`: `MiniMarketException extends Exception` (checked), `DuplicateCodeException` (keeps the duplicate `code`, message `Mã hàng đã tồn tại: F01`) and `InvalidProductException`; both subclasses have a constructor that keeps the `cause`.
+- Why checked: the user can recover (enter another code, fix a date), and javac forces every caller of `ProductService.add` to catch or declare it. The spec suggests unchecked (AS-06); this project chooses checked everywhere and keeps the model's `IllegalArgumentException` for invalid constructor arguments.
+- `ProductService(Repository<Product>)` uses the menu's repository, not a second map. `add(product, today)` throws `InvalidProductException` for `null` or crockery imported after today (cause kept) and `DuplicateCodeException` when the repository already has the canonical code; nothing is stored in both cases.
+- Negative quantity and expiry before manufacture are already rejected by the `Food`/`Crockery`/`Electronics` constructors (Bài 4). The menu wraps that `IllegalArgumentException` into `InvalidProductException("Dữ liệu thực phẩm không hợp lệ: ...", e)`.
+- The menu catches `DuplicateCodeException` (`Lỗi: Mã hàng đã tồn tại: F01. Vui lòng nhập mã khác.`) and `MiniMarketException` (`Dữ liệu không hợp lệ: Dữ liệu thực phẩm không hợp lệ: Hạn dùng không được trước ngày sản xuất`) separately. The duplicate code is reported after all fields are entered, by `ProductService.add`.
+- `ProductServiceTest` covers `" f01 "` when `F01` exists, `null`, future crockery and an expired food (still accepted); `ConsoleMenuTest` adds F01 twice and a food expiring before manufacture and checks the repository size.

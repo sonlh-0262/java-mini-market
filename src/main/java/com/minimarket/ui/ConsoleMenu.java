@@ -1,5 +1,8 @@
 package com.minimarket.ui;
 
+import com.minimarket.exception.DuplicateCodeException;
+import com.minimarket.exception.InvalidProductException;
+import com.minimarket.exception.MiniMarketException;
 import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
@@ -11,6 +14,7 @@ import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryStats;
 import com.minimarket.service.ProductFilters;
+import com.minimarket.service.ProductService;
 import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -30,6 +34,7 @@ public class ConsoleMenu {
     private static final String TABLE_ROW = "%-4s %-25s %10s %12s%n";
 
     private final Repository<Product> repo;
+    private final ProductService productService;
     private final Scanner sc = new Scanner(System.in);
     private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
@@ -38,6 +43,7 @@ public class ConsoleMenu {
             throw new IllegalArgumentException("Kho lưu trữ không được để trống");
         }
         this.repo = repo;
+        this.productService = new ProductService(repo);
     }
 
     public void run() {
@@ -126,44 +132,55 @@ public class ConsoleMenu {
     }
 
     private void addProduct() {
-        String rawCode = readLine("Mã hàng: ");
-        String code = ProductCodes.normalize(rawCode);
-        if (repo.findByCode(code).isPresent()) {
-            printDuplicate(code);
-            return;
+        try {
+            addProduct(readProduct());
+        } catch (MiniMarketException | IllegalArgumentException e) {
+            System.out.println("Dữ liệu không hợp lệ: " + e.getMessage());
         }
-        String name = readLine("Tên hàng: ");
-        int quantity = readInt("Số lượng: ");
-        BigDecimal unitPrice = readDecimal("Đơn giá: ");
-        Product product = createProduct(code, name, quantity, unitPrice);
-        if (product instanceof Crockery crockery) {
-            crockery.validateImportDate(today());
-        }
-        addProduct(product);
     }
 
     public void addProduct(Product product) {
-        if (repo.add(product)) {
+        try {
+            productService.add(product, today());
             System.out.println("Đã thêm " + product.getCode());
-        } else {
-            printDuplicate(product.getCode());
+        } catch (DuplicateCodeException e) {
+            System.out.println("Lỗi: " + e.getMessage() + ". Vui lòng nhập mã khác.");
+        } catch (MiniMarketException e) {
+            System.out.println("Dữ liệu không hợp lệ: " + e.getMessage());
         }
     }
 
-    private void printDuplicate(String code) {
-        System.out.println("Mã " + code + " đã tồn tại");
+    private Product readProduct() throws InvalidProductException {
+        String code = ProductCodes.normalize(readLine("Mã hàng: "));
+        String name = readLine("Tên hàng: ");
+        int quantity = readInt("Số lượng: ");
+        BigDecimal unitPrice = readDecimal("Đơn giá: ");
+        return createProduct(code, name, quantity, unitPrice);
     }
 
-    private Product createProduct(String code, String name, int quantity, BigDecimal unitPrice) {
+    private Product createProduct(String code, String name, int quantity, BigDecimal unitPrice)
+            throws InvalidProductException {
         ProductType type = ProductCodes.typeOf(code);
+        try {
+            return switch (type) {
+                case FOOD -> new Food(code, name, quantity, unitPrice,
+                        readDate("Ngày sản xuất (dd/MM/yyyy): "), readDate("Hạn dùng (dd/MM/yyyy): "),
+                        readLine("Nhà cung cấp: "));
+                case CROCKERY -> new Crockery(code, name, quantity, unitPrice,
+                        readLine("Nhà sản xuất: "), readDate("Ngày nhập kho (dd/MM/yyyy): "));
+                case ELECTRONICS -> new Electronics(code, name, quantity, unitPrice,
+                        readInt("Bảo hành (tháng): "), readDecimal("Công suất (kW): "));
+            };
+        } catch (IllegalArgumentException e) {
+            throw new InvalidProductException("Dữ liệu " + typeName(type) + " không hợp lệ: " + e.getMessage(), e);
+        }
+    }
+
+    private static String typeName(ProductType type) {
         return switch (type) {
-            case FOOD -> new Food(code, name, quantity, unitPrice,
-                    readDate("Ngày sản xuất (dd/MM/yyyy): "), readDate("Hạn dùng (dd/MM/yyyy): "),
-                    readLine("Nhà cung cấp: "));
-            case CROCKERY -> new Crockery(code, name, quantity, unitPrice,
-                    readLine("Nhà sản xuất: "), readDate("Ngày nhập kho (dd/MM/yyyy): "));
-            case ELECTRONICS -> new Electronics(code, name, quantity, unitPrice,
-                    readInt("Bảo hành (tháng): "), readDecimal("Công suất (kW): "));
+            case FOOD -> "thực phẩm";
+            case CROCKERY -> "sành sứ";
+            case ELECTRONICS -> "điện máy";
         };
     }
 
