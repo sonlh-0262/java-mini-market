@@ -45,7 +45,7 @@ class ConsoleMenuTest {
     void menuWorksOnGenericRepository() {
         Repository<Product> repo = new InMemoryRepository<>();
         repo.addAll(TestProducts.m2Collections());
-        String input = String.join("\n", "1", "abc", "7", "sữa", "9", "3", "10",
+        String input = String.join("\n", "1", "abc", "7", "sữa", "9", "3", "10", "99",
                 "2", "F03", "Bánh quy", "20", "30000", "01/09/2026", "01/03/2027", "Kinh Đô",
                 "2", "e01", "0") + "\n";
 

@@ -10,6 +10,7 @@ import com.minimarket.repository.ProductStore;
 import com.minimarket.repository.Repository;
 import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
+import com.minimarket.service.InventoryStats;
 import com.minimarket.service.ProductComparators;
 import com.minimarket.service.ProductFilters;
 import com.minimarket.service.StockReport;
@@ -36,6 +37,7 @@ public class Main {
             case "filter-demo" -> runFilterDemo();
             case "lambda-demo" -> runLambdaDemo();
             case "generic-demo" -> runGenericDemo();
+            case "stats-demo" -> runStatsDemo();
             case "sort-demo" -> runSortDemo();
             case "report-demo" -> runReportDemo();
             case "inheritance-demo" -> runInheritanceDemo();
@@ -106,6 +108,12 @@ public class Main {
         Repository<Food> foodRepo = new InMemoryRepository<>();
         System.out.println("addAll vào Repository<Food>: " + foodRepo.addAll(foods));
         printCodes("Thực phẩm sắp hết", foodRepo.findBy(ProductFilters.LOW_STOCK));
+    }
+
+    private static void runStatsDemo() {
+        for (String line : InventoryStats.lines(m2Collections(), DEMO_TODAY)) {
+            System.out.println(line);
+        }
     }
 
     private static void printCodes(String title, List<? extends Product> products) {

@@ -19,6 +19,7 @@ mvn -q compile exec:java -Dexec.args=collections-demo  # Bài 6.1: M2-collection
 mvn -q compile exec:java -Dexec.args=filter-demo       # Bài 6.2: generic filter with Predicate on 12/10/2026
 mvn -q compile exec:java -Dexec.args=lambda-demo       # Bài 6.3: sort with method references, forEach, count by type
 mvn -q compile exec:java -Dexec.args=generic-demo      # Bài 6.4: Repository<T>, addAll(List<Food>)
+mvn -q compile exec:java -Dexec.args=stats-demo        # Bài 6.5: Stream statistics on 12/10/2026
 java demos/ShadowingDemo.java
 ```
 
@@ -46,6 +47,7 @@ java demos/ShadowingDemo.java
 | 7 | Find by name (Bài 3) |
 | 8 | Expiry and storage report (Bài 3) |
 | 9 | Filter products: low stock, expired, low stock electronics (Bài 6) |
+| 10 | Statistics with Stream: value by type, count by sales rating, top 3 value, total VAT (Bài 6) |
 | 0 | Exit |
 
 Any other number prints `Lựa chọn không hợp lệ`; non-numeric input is re-asked instead of crashing.
@@ -131,3 +133,14 @@ Design review — (A) `Repository<Product>` on `LinkedHashMap` vs (B) `Repositor
 | Testing | One test class per repository | One generic test class covers every type |
 
 Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `addAll`/`findBy` are reused across types, and the menu regression test shows the swap did not break the menu. Product-specific search stays in the menu.
+
+### Bài 5 — Stock statistics with Stream (B1)
+
+- `InventoryStats` uses only Stream pipelines (no `for`, no `forEach` writing to outside variables):
+  - `valueByType`: `groupingBy(class name, TreeMap::new, reducing(ZERO, taxableValue, add))`
+  - `countBySale(today)`: `groupingBy(evaluateSale, TreeMap::new, counting())`
+  - `top3ByValue`: `sorted(comparing(taxableValue).reversed()).limit(3)`
+  - total VAT reuses `Taxable.totalVat(Collection)`.
+- Menu option 10 `Thống kê` prints `InventoryStats.lines(...)` with the menu's today.
+- `stats-demo` on M2-collections with today 2026-10-12: `{Crockery=7200000, Electronics=6600000, Food=375000}`, `{bán chậm=1, bán được=1, bình thường=2, khó bán=1}`, top 3 `C01, E02, E01`, total VAT `1,398,750`.
+- `InventoryStatsTest` checks each Stream result against a plain loop on the same fixture with `BigDecimal.compareTo`.

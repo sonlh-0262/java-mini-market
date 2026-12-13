@@ -9,6 +9,7 @@ import com.minimarket.model.ProductType;
 import com.minimarket.repository.Repository;
 import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
+import com.minimarket.service.InventoryStats;
 import com.minimarket.service.ProductFilters;
 import com.minimarket.service.StockReport;
 import java.math.BigDecimal;
@@ -68,6 +69,7 @@ public class ConsoleMenu {
                 7. Tìm theo tên
                 8. Báo cáo hạn dùng và lưu kho
                 9. Lọc hàng
+                10. Thống kê
                 0. Thoát""");
     }
 
@@ -99,6 +101,9 @@ public class ConsoleMenu {
                 break;
             case 9:
                 filterProducts();
+                break;
+            case 10:
+                printStats();
                 break;
             case 0:
                 System.out.println("Tạm biệt!");
@@ -261,6 +266,12 @@ public class ConsoleMenu {
             return;
         }
         System.out.print(productTable(matches));
+    }
+
+    private void printStats() {
+        for (String line : InventoryStats.lines(repo.findAll(), today())) {
+            System.out.println(line);
+        }
     }
 
     private void printStockReport() {
