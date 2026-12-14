@@ -3,3 +3,5 @@ target/
 *.iml
 .vscode/
 *.tmp
+data/autosave.csv
+out/

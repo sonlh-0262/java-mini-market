@@ -48,20 +48,33 @@ public final class CsvFiles {
     }
 
     public static void exportProducts(Path target, Collection<Product> products) throws MiniMarketException {
+        writeSnapshot(target, snapshotLines(products));
+    }
+
+    public static List<String> snapshotLines(Collection<Product> products) throws CsvFormatException {
         List<String> rows = new ArrayList<>();
         for (Product p : products) {
             rows.add(toCsvLine(p));
         }
+        return List.copyOf(rows);
+    }
+
+    public static void writeSnapshot(Path target, List<String> rows) throws DataStorageException {
+        List<String> lines = new ArrayList<>();
+        lines.add(HEADER);
+        lines.addAll(rows);
+        writeLines(target, lines);
+    }
+
+    public static void writeLines(Path target, List<String> lines) throws DataStorageException {
         Path absolute = target.toAbsolutePath();
         Path temp = null;
         try {
             Files.createDirectories(absolute.getParent());
             temp = Files.createTempFile(absolute.getParent(), "products", ".tmp");
             try (BufferedWriter writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-                writer.write(HEADER);
-                writer.newLine();
-                for (String row : rows) {
-                    writer.write(row);
+                for (String line : lines) {
+                    writer.write(line);
                     writer.newLine();
                 }
             }

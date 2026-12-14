@@ -189,3 +189,62 @@ Decision: (B). The type check (`Repository<Food>` rejects `Electronics`) and `ad
 - Debug mode `csv-debug [file]` (default `data/products.csv`) runs `inspectProducts` and calls `errors().get(0).cause().printStackTrace()`: for the month-13 line it prints `CsvFormatException` followed by `Caused by: java.time.format.DateTimeParseException`. The normal menu only prints `Dòng N: message`, never a stack trace.
 - `demos/SuppressedDemo.java` opens two `AutoCloseable` resources A and B whose `close()` throws, inside a try body that also throws. Output: `Mở A`, `Mở B`, `Đóng B`, `Đóng A`, `Bắt: lỗi trong thân try`, then `suppressed: close lỗi: B` and `suppressed: close lỗi: A` (resources close in reverse order; the body exception stays primary and the close errors are attached with `addSuppressed`).
 - `CsvFilesTest.parseProductLineKeepsCauseOfParseAndConstructorErrors` checks both causes.
+
+## Bài 7 — Working with Threads
+
+`demos/` is compiled with the tests (`maven-compiler-plugin` adds it to the test source roots), so `mvn clean verify` also runs the demo tests. Run the demos alone:
+
+```bash
+cd demos
+javac StockCounter.java UnsafeStockCounter.java StockRaceDemo.java && java StockRaceDemo
+javac StockCounter.java StockCounters.java StockSaleDemo.java && java StockSaleDemo
+javac Ledger.java StockLedger.java UnsafeStockLedger.java StockLedgerDemo.java && java StockLedgerDemo
+javac LockOrderDemo.java && java LockOrderDemo
+```
+
+### Bài 1 — Background autosave thread (B2)
+
+- `ProductService` owns one `inventoryLock`. `add`, `replaceAllValidated`, `updateQuantity` and the new `snapshotCsv()` all run inside `synchronized (inventoryLock)`. `snapshotCsv()` turns every product into an immutable CSV line while holding the lock, so the snapshot never mixes old and new values. The menu is the only thread that writes, and all its writes go through this lock.
+- `CsvFiles.snapshotLines(products)` builds the 8-column rows; `CsvFiles.writeSnapshot(target, rows)` writes header + rows to a temp file and `ATOMIC_MOVE`s it over the target. `exportProducts` now calls these two methods (same behaviour as Bài 8).
+- `task.SnapshotWriter(productService)`: `saveSnapshot(file)` takes its own `ReentrantLock saveLock`, captures `snapshotCsv()` and writes it outside `inventoryLock`. Lock order is always `saveLock` → `inventoryLock`. Autosave and the final save use the same writer, so an old snapshot can never be written after a newer one. The background thread never reads the repository directly.
+- `task.AutoSaveTask` (replaced by a scheduler in Bài 4): sleeps `interval` (5 seconds in the app), then saves; a failed save (`DataStorageException`, which wraps the `IOException`) is reported as `[auto-save] Lưu thất bại: ...` and the loop keeps going; `InterruptedException` restores the interrupt flag and ends `run()`.
+- `task.AutoSaver` ran the task on a non-daemon thread named `auto-save` (no priority change). `stop(timeout)` interrupted the worker, joined it with the timeout and checked `isAlive()`. Only when the worker has really stopped does it write the final snapshot (still true after Bài 4) with the same writer and report `Đã lưu N mặt hàng vào data/autosave.csv`. If the worker is still alive, or the final save fails, it reports that and returns `false`.
+- `Main` starts `AutoSaver` with `data/autosave.csv` (ignored by git), runs the menu with the same `ProductService`, and calls `stop` in `finally` when the menu ends, so no more changes can arrive.
+- Manual run: the menu keeps answering while `[auto-save] Đã lưu 5 mặt hàng` appears every 5 seconds; option 11 F01 +3, then 0 prints `Đã lưu 5 mặt hàng vào data\autosave.csv` and the file has F01 = 13.
+- `SnapshotWriterTest`: a snapshot has the header and 5 rows and imports back; while another thread adds 1 to F01 a thousand times, 50 snapshots in a row all import with 5 products and F01 never goes down. `AutoSaverTest`: two periodic saves, then F01 +5, `stop` returns `true` and the file has F01 = 15; a target that cannot be replaced reports `[auto-save] Lưu thất bại` and `stop` returns `false` with `Chưa lưu được dữ liệu cuối`; a worker blocked on a monitor (not interruptible) is still alive after the timeout, so `stop` returns `false` and nothing claims the data was saved.
+
+### Bài 2 — Race condition when importing stock
+
+- `StockCounter` (in `demos/`, separate from `Product`): `addStock` and `getQuantity` are `synchronized`; `addStock` rejects `amount <= 0` and uses `Math.addExact`, so overflow throws before the field changes.
+- `UnsafeStockCounter` is the same counter without `synchronized`.
+- `StockRaceDemo`: two threads `quay-1`, `quay-2` each call `addStock(1)` 10,000 times, `join` both, then read the total.
+- Five UNSAFE runs on this machine: `11198`, `19413`, `19687`, `18279`, `20000`. The safe version printed `20000`.
+- Lost update: `quantity += 1` is read, add, write. With `quantity = 100`, `quay-1` reads 100, `quay-2` reads 100, `quay-1` writes 101, `quay-2` writes 101: two imports, +1 in total. A run that prints 20000 only means this interleaving did not happen that time; it does not prove the code is thread-safe.
+- `StockCounterTest`: two threads give exactly 20000 after `join`; `addStock(0)`, `addStock(-1)` throw `IllegalArgumentException` and `addStock(1)` on `Integer.MAX_VALUE` throws `ArithmeticException`, with the quantity unchanged.
+
+### Bài 3 — Concurrent sales never make stock negative
+
+- `StockCounter.removeStock(amount)` is `synchronized`: it rejects `amount <= 0`, returns `false` when `amount > quantity`, and checks and subtracts inside the same lock, so two counters cannot both see enough stock and both subtract.
+- `StockSaleDemo`: stock 100, `quay-1` and `quay-2` each ask for 60. Successful sales are counted with an `AtomicInteger` read after `join`. Output: one counter prints `Không đủ hàng`, `Thành công: 1`, `Tồn cuối: 40`, `nhập=0, xuất=1`. Which counter wins is not fixed.
+- `StockCounters` keeps `importCount` and `exportCount` under two separate locks (`importLock`, `exportLock`) because the two counts have no shared rule.
+- `StockSaleTest`: exactly 1 success, final stock 40, counters 0/1; `removeStock(0)`, `removeStock(-1)` throw `IllegalArgumentException` and `removeStock(101)` returns `false`, with the stock unchanged.
+
+### Bài 4 — Scheduled autosave and parallel reports with ExecutorService (B2)
+
+- `AutoSaver` keeps the same `start()` / `stop(timeout)` API, but `AutoSaveTask` is gone: it uses `Executors.newSingleThreadScheduledExecutor` (non-daemon thread `auto-save`) and `scheduleWithFixedDelay(saveOnce, interval, interval)` with the same `SnapshotWriter`. Fixed delay counts from the end of the previous save, so two saves never run back to back.
+- `saveOnce` catches `MiniMarketException | RuntimeException` and reports `[auto-save] Lưu thất bại: ...`; an exception escaping a scheduled task would silently cancel every later run.
+- `stop(timeout)`: `periodic.cancel(false)`, `shutdown()`, `awaitTermination(timeout)`, then `shutdownNow()` and one more `awaitTermination(timeout)`. Only if the scheduler is terminated does it write the final snapshot; otherwise it reports `Luồng lưu tự động chưa dừng sau N ms, chưa lưu dữ liệu cuối` and returns `false`. An `InterruptedException` while waiting calls `shutdownNow()`, restores the flag and returns `false`. `isTerminated()` exposes the result. The 5 second timeout in `Main` is a configurable example, not a promise that the JVM stops within 1 second.
+- `ProductService.reportSnapshot(today)` builds an immutable `List<ReportRow>` (`record ReportRow(code, quantity, value, vat, sale)`) inside `inventoryLock`. No live `Product` is handed to the workers.
+- `task.ReportExporter.exportAll(dir, today)` takes one snapshot, then `invokeAll` runs three `Callable<Path>` on `Executors.newFixedThreadPool(3)` (closed by try-with-resources) outside the lock: `ton-kho.csv` (`code,quantity,value` + `TOTAL`), `vat.csv` (`code,vat` + `TOTAL`, sum of the rounded lines), `ban-cham.csv` (products rated `bán chậm`). Each file is written with `CsvFiles.writeLines` (temp file + `ATOMIC_MOVE`; `writeSnapshot` now uses it too). It returns every `Future`; a failed report shows up as `ExecutionException` when `get()` is called.
+- Menu option 14 `Xuất 3 báo cáo song song` writes to `out/` (ignored by git). `invokeAll` waits for all three, so the menu waits too in this lab. It prints `Đã xuất: out\ton-kho.csv` / `out\vat.csv` / `out\ban-cham.csv`, or `Lỗi xuất báo cáo: ...` for a failed one. On M2-collections (2026-10-12): `TOTAL,85,14175000`, `TOTAL,1398750`, and only `C01,60` is slow-moving.
+- `ReportExporterTest` checks each `Future` result and the exact lines of the three files. In a second test, `vat.csv` is a non-empty folder, so only that job fails, with `DataStorageException` caused by an `IOException`. The other two `Future`s still return their files. A snapshot taken before `updateQuantity("F01", 5)` still says 10. `AutoSaverTest` also asserts `isTerminated()` after `stop` and waits for two failed saves, which shows the schedule keeps running after an error. No test checks thread names or durations. This is not a performance benchmark.
+
+### Bài 5 — Concurrent load test with virtual threads (B2)
+
+- `StockLedger` (separate from the Mini Project store, no second stock source in `src/main`) keeps `ConcurrentHashMap<String, Integer>`. `add` uses `merge(code, amount, Math::addExact)`; `remove` uses `computeIfPresent` to check and subtract in one atomic step, returns `true`/`false`, and never removes the key (stock can reach 0). Both reject `amount <= 0`.
+- `UnsafeStockLedger` does the same with `get` then `put`; an optional `afterRead` hook runs between the read and the write.
+- `StockLedgerDemo`: stock 100, 5000 tasks `add(1)` and 5000 tasks `remove(1)` on `Executors.newVirtualThreadPerTaskExecutor()`; every `Future` is kept and `get()`, then it counts successful imports, successful exports and rejected exports and checks `final = 100 + imports − exports`, `final >= 0`.
+- Runs on this machine: `StockLedger` → imports 5000, exports 5000, rejected 0, final 100, invariant holds. UNSAFE five runs → final `89`, `32`, `153`, `35`, `101`, invariant broken each time. UNSAFE is not required to fail on every run.
+- Controlled test, no `sleep`: in `StockLedgerTest` the UNSAFE hook is a `CyclicBarrier(2)`, so both workers read before either writes: two `add(1)` from 100 give 101 (lost update) and two `remove(1)` from 1 both return `true` (the last item is sold twice). The same two workers on `StockLedger`, started together with a `CountDownLatch`, give 102 and exactly one sale.
+- `LockOrderDemo`: `worker-1` locks A→B and `worker-2` locks B→A (`ReentrantLock.lockInterruptibly`). A `CountDownLatch` makes both hold their first lock before asking for the second, so the deadlock always forms. Each thread is joined with a 1 second timeout, then `ThreadMXBean.findDeadlockedThreads()` gives the wait-for graph (`worker-1 chờ … do worker-2 giữ`, `worker-2 chờ … do worker-1 giữ`), then both threads are interrupted so the test never hangs. The proof is the thread dump, not the run time. With the same order A→B for both, the latch only waits for the thread itself (count 1), and there is no deadlock.
+- This lab shows per-key synchronization; it does not show that virtual threads make CPU-bound work faster.

@@ -1,9 +1,11 @@
 package com.minimarket.service;
 
+import com.minimarket.exception.CsvFormatException;
 import com.minimarket.exception.DuplicateCodeException;
 import com.minimarket.exception.InvalidProductException;
 import com.minimarket.exception.MiniMarketException;
 import com.minimarket.exception.ProductNotFoundException;
+import com.minimarket.io.CsvFiles;
 import com.minimarket.model.Crockery;
 import com.minimarket.model.Product;
 import com.minimarket.model.ProductCodes;
@@ -11,10 +13,12 @@ import com.minimarket.repository.Repository;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class ProductService {
     private final Repository<Product> repo;
+    private final Object inventoryLock = new Object();
 
     public ProductService(Repository<Product> repo) {
         if (repo == null) {
@@ -25,8 +29,10 @@ public class ProductService {
 
     public void add(Product product, LocalDate today) throws MiniMarketException {
         validate(product, today);
-        if (!repo.add(product)) {
-            throw new DuplicateCodeException(product.getCode());
+        synchronized (inventoryLock) {
+            if (!repo.add(product)) {
+                throw new DuplicateCodeException(product.getCode());
+            }
         }
     }
 
@@ -38,23 +44,39 @@ public class ProductService {
                 throw new DuplicateCodeException(product.getCode());
             }
         }
-        repo.replaceAll(items);
+        synchronized (inventoryLock) {
+            repo.replaceAll(items);
+        }
     }
 
     public Product updateQuantity(String code, int delta) throws MiniMarketException {
-        Product product = findByCode(code);
-        int next;
-        try {
-            next = Math.addExact(product.getQuantity(), delta);
-        } catch (ArithmeticException e) {
-            throw new InvalidProductException("Tồn kho vượt giới hạn khi cộng " + delta, e);
+        synchronized (inventoryLock) {
+            Product product = findByCode(code);
+            int next;
+            try {
+                next = Math.addExact(product.getQuantity(), delta);
+            } catch (ArithmeticException e) {
+                throw new InvalidProductException("Tồn kho vượt giới hạn khi cộng " + delta, e);
+            }
+            if (next < 0) {
+                throw new InvalidProductException("Tồn kho không đủ: còn " + product.getQuantity()
+                        + ", thay đổi " + delta);
+            }
+            product.setQuantity(next);
+            return product;
         }
-        if (next < 0) {
-            throw new InvalidProductException("Tồn kho không đủ: còn " + product.getQuantity()
-                    + ", thay đổi " + delta);
+    }
+
+    public List<String> snapshotCsv() throws CsvFormatException {
+        synchronized (inventoryLock) {
+            return CsvFiles.snapshotLines(repo.findAll());
         }
-        product.setQuantity(next);
-        return product;
+    }
+
+    public List<ReportRow> reportSnapshot(LocalDate today) {
+        synchronized (inventoryLock) {
+            return repo.findAll().stream().map(p -> ReportRow.of(p, today)).toList();
+        }
     }
 
     private Product findByCode(String code) throws MiniMarketException {

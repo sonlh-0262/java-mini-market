@@ -19,6 +19,7 @@ import com.minimarket.service.InventoryStats;
 import com.minimarket.service.ProductFilters;
 import com.minimarket.service.ProductService;
 import com.minimarket.service.StockReport;
+import com.minimarket.task.ReportExporter;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -30,25 +31,34 @@ import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.function.Predicate;
 
 public class ConsoleMenu {
     static final DateTimeFormatter CONSOLE_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final String DEFAULT_CSV = "data/products.csv";
+    private static final Path REPORT_DIR = Path.of("out");
     private static final String TABLE_ROW = "%-4s %-25s %10s %12s%n";
 
     private final Repository<Product> repo;
     private final ProductService productService;
+    private final ReportExporter reportExporter;
     private final Scanner sc = new Scanner(System.in);
     private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
     public ConsoleMenu(Repository<Product> repo) {
-        if (repo == null) {
+        this(repo, new ProductService(repo));
+    }
+
+    public ConsoleMenu(Repository<Product> repo, ProductService productService) {
+        if (repo == null || productService == null) {
             throw new IllegalArgumentException("Kho lưu trữ không được để trống");
         }
         this.repo = repo;
-        this.productService = new ProductService(repo);
+        this.productService = productService;
+        this.reportExporter = new ReportExporter(productService);
     }
 
     public void run() {
@@ -84,6 +94,7 @@ public class ConsoleMenu {
                 11. Cập nhật tồn kho
                 12. Xuất CSV
                 13. Nhập CSV (thay thế toàn bộ kho)
+                14. Xuất 3 báo cáo song song
                 0. Thoát""");
     }
 
@@ -127,6 +138,9 @@ public class ConsoleMenu {
                 break;
             case 13:
                 importCsv();
+                break;
+            case 14:
+                exportReports();
                 break;
             case 0:
                 System.out.println("Tạm biệt!");
@@ -243,6 +257,21 @@ public class ConsoleMenu {
             System.out.println("Đã nhập " + count + " hàng");
         } catch (MiniMarketException e) {
             System.out.println("Lỗi: " + e.getMessage());
+        }
+    }
+
+    private void exportReports() {
+        try {
+            for (Future<Path> report : reportExporter.exportAll(REPORT_DIR, today())) {
+                try {
+                    System.out.println("Đã xuất: " + report.get());
+                } catch (ExecutionException e) {
+                    System.out.println("Lỗi xuất báo cáo: " + e.getCause().getMessage());
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.out.println("Bị ngắt khi xuất báo cáo");
         }
     }
 
