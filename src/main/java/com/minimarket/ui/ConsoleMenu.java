@@ -1,5 +1,11 @@
 package com.minimarket.ui;
 
+import com.minimarket.exception.DuplicateCodeException;
+import com.minimarket.exception.InvalidProductException;
+import com.minimarket.exception.MiniMarketException;
+import com.minimarket.io.CsvFiles;
+import com.minimarket.io.ImportError;
+import com.minimarket.io.ImportResult;
 import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
@@ -11,8 +17,11 @@ import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryStats;
 import com.minimarket.service.ProductFilters;
+import com.minimarket.service.ProductService;
 import com.minimarket.service.StockReport;
+import com.minimarket.task.ReportExporter;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -22,22 +31,34 @@ import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.function.Predicate;
 
 public class ConsoleMenu {
     static final DateTimeFormatter CONSOLE_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
+    private static final String DEFAULT_CSV = "data/products.csv";
+    private static final Path REPORT_DIR = Path.of("out");
     private static final String TABLE_ROW = "%-4s %-25s %10s %12s%n";
 
     private final Repository<Product> repo;
+    private final ProductService productService;
+    private final ReportExporter reportExporter;
     private final Scanner sc = new Scanner(System.in);
     private final StockReport stockReport = new StockReport(Clock.systemUTC());
 
     public ConsoleMenu(Repository<Product> repo) {
-        if (repo == null) {
+        this(repo, new ProductService(repo));
+    }
+
+    public ConsoleMenu(Repository<Product> repo, ProductService productService) {
+        if (repo == null || productService == null) {
             throw new IllegalArgumentException("Kho lưu trữ không được để trống");
         }
         this.repo = repo;
+        this.productService = productService;
+        this.reportExporter = new ReportExporter(productService);
     }
 
     public void run() {
@@ -45,7 +66,7 @@ public class ConsoleMenu {
         do {
             printMenu();
             try {
-                choice = readInt("Chọn: ", Integer.MIN_VALUE, Integer.MAX_VALUE);
+                choice = readInt("Chọn: ");
                 handle(choice);
             } catch (IllegalArgumentException | IllegalStateException e) {
                 System.out.println("Lỗi: " + e.getMessage());
@@ -70,6 +91,10 @@ public class ConsoleMenu {
                 8. Báo cáo hạn dùng và lưu kho
                 9. Lọc hàng
                 10. Thống kê
+                11. Cập nhật tồn kho
+                12. Xuất CSV
+                13. Nhập CSV (thay thế toàn bộ kho)
+                14. Xuất 3 báo cáo song song
                 0. Thoát""");
     }
 
@@ -105,6 +130,18 @@ public class ConsoleMenu {
             case 10:
                 printStats();
                 break;
+            case 11:
+                updateQuantity();
+                break;
+            case 12:
+                exportCsv();
+                break;
+            case 13:
+                importCsv();
+                break;
+            case 14:
+                exportReports();
+                break;
             case 0:
                 System.out.println("Tạm biệt!");
                 break;
@@ -126,45 +163,121 @@ public class ConsoleMenu {
     }
 
     private void addProduct() {
-        String rawCode = readLine("Mã hàng: ");
-        String code = ProductCodes.normalize(rawCode);
-        if (repo.findByCode(code).isPresent()) {
-            printDuplicate(code);
-            return;
+        try {
+            addProduct(readProduct());
+        } catch (MiniMarketException | IllegalArgumentException e) {
+            System.out.println("Dữ liệu không hợp lệ: " + e.getMessage());
         }
-        String name = readLine("Tên hàng: ");
-        int quantity = readInt("Số lượng: ", 0, Integer.MAX_VALUE);
-        BigDecimal unitPrice = readDecimal("Đơn giá: ");
-        Product product = createProduct(code, name, quantity, unitPrice);
-        if (product instanceof Crockery crockery) {
-            crockery.validateImportDate(today());
-        }
-        addProduct(product);
     }
 
     public void addProduct(Product product) {
-        if (repo.add(product)) {
+        try {
+            productService.add(product, today());
             System.out.println("Đã thêm " + product.getCode());
-        } else {
-            printDuplicate(product.getCode());
+        } catch (DuplicateCodeException e) {
+            System.out.println("Lỗi: " + e.getMessage() + ". Vui lòng nhập mã khác.");
+        } catch (MiniMarketException e) {
+            System.out.println("Dữ liệu không hợp lệ: " + e.getMessage());
         }
     }
 
-    private void printDuplicate(String code) {
-        System.out.println("Mã " + code + " đã tồn tại");
+    private Product readProduct() throws InvalidProductException {
+        String code = ProductCodes.normalize(readLine("Mã hàng: "));
+        String name = readLine("Tên hàng: ");
+        int quantity = readInt("Số lượng: ");
+        BigDecimal unitPrice = readDecimal("Đơn giá: ");
+        return createProduct(code, name, quantity, unitPrice);
     }
 
-    private Product createProduct(String code, String name, int quantity, BigDecimal unitPrice) {
+    private Product createProduct(String code, String name, int quantity, BigDecimal unitPrice)
+            throws InvalidProductException {
         ProductType type = ProductCodes.typeOf(code);
+        try {
+            return switch (type) {
+                case FOOD -> new Food(code, name, quantity, unitPrice,
+                        readDate("Ngày sản xuất (dd/MM/yyyy): "), readDate("Hạn dùng (dd/MM/yyyy): "),
+                        readLine("Nhà cung cấp: "));
+                case CROCKERY -> new Crockery(code, name, quantity, unitPrice,
+                        readLine("Nhà sản xuất: "), readDate("Ngày nhập kho (dd/MM/yyyy): "));
+                case ELECTRONICS -> new Electronics(code, name, quantity, unitPrice,
+                        readInt("Bảo hành (tháng): "), readDecimal("Công suất (kW): "));
+            };
+        } catch (IllegalArgumentException e) {
+            throw new InvalidProductException("Dữ liệu " + typeName(type) + " không hợp lệ: " + e.getMessage(), e);
+        }
+    }
+
+    private static String typeName(ProductType type) {
         return switch (type) {
-            case FOOD -> new Food(code, name, quantity, unitPrice,
-                    readDate("Ngày sản xuất (dd/MM/yyyy): "), readDate("Hạn dùng (dd/MM/yyyy): "),
-                    readLine("Nhà cung cấp: "));
-            case CROCKERY -> new Crockery(code, name, quantity, unitPrice,
-                    readLine("Nhà sản xuất: "), readDate("Ngày nhập kho (dd/MM/yyyy): "));
-            case ELECTRONICS -> new Electronics(code, name, quantity, unitPrice,
-                    readInt("Bảo hành (tháng): ", 0, Integer.MAX_VALUE), readDecimal("Công suất (kW): "));
+            case FOOD -> "thực phẩm";
+            case CROCKERY -> "sành sứ";
+            case ELECTRONICS -> "điện máy";
         };
+    }
+
+    private void updateQuantity() {
+        try {
+            String code = readLine("Mã hàng: ");
+            int delta = readInt("Số lượng thay đổi (+ nhập, - xuất): ");
+            Product product = productService.updateQuantity(code, delta);
+            System.out.println("Đã cập nhật " + product.getCode() + ": tồn " + product.getQuantity());
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
+        } finally {
+            System.out.println("[menu] hoàn tất thao tác cập nhật");
+        }
+    }
+
+    private void exportCsv() {
+        Path file = readCsvPath();
+        try {
+            List<Product> items = repo.findAll();
+            CsvFiles.exportProducts(file, items);
+            System.out.println("Đã xuất " + items.size() + " hàng ra " + file);
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
+        }
+    }
+
+    private void importCsv() {
+        System.out.println("Nhập CSV sẽ THAY THẾ toàn bộ kho hiện tại");
+        Path file = readCsvPath();
+        try {
+            ImportResult result = CsvFiles.inspectProducts(file, today());
+            for (ImportError error : result.errors()) {
+                System.out.println("Dòng " + error.line() + ": " + error.message());
+            }
+            int count = result.accepted().size();
+            String answer = readLine("Thay toàn bộ kho bằng " + count + " hàng hợp lệ? (c/k): ");
+            if (!answer.strip().equalsIgnoreCase("c")) {
+                System.out.println("Đã hủy, kho giữ nguyên");
+                return;
+            }
+            productService.replaceAllValidated(result.accepted(), today());
+            System.out.println("Đã nhập " + count + " hàng");
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
+        }
+    }
+
+    private void exportReports() {
+        try {
+            for (Future<Path> report : reportExporter.exportAll(REPORT_DIR, today())) {
+                try {
+                    System.out.println("Đã xuất: " + report.get());
+                } catch (ExecutionException e) {
+                    System.out.println("Lỗi xuất báo cáo: " + e.getCause().getMessage());
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.out.println("Bị ngắt khi xuất báo cáo");
+        }
+    }
+
+    private Path readCsvPath() {
+        String input = readLine("File CSV (Enter = " + DEFAULT_CSV + "): ").strip();
+        return Path.of(input.isEmpty() ? DEFAULT_CSV : input);
     }
 
     private void findProduct() {
@@ -255,10 +368,11 @@ public class ConsoleMenu {
                 1. Sắp hết
                 2. Hết hạn
                 3. Điện máy sắp hết""");
-        Predicate<Product> condition = switch (readInt("Chọn bộ lọc: ", 1, 3)) {
+        Predicate<Product> condition = switch (readInt("Chọn bộ lọc: ")) {
             case 1 -> ProductFilters.LOW_STOCK;
             case 2 -> ProductFilters.expired(today());
-            default -> ProductFilters.ELECTRONICS.and(ProductFilters.LOW_STOCK);
+            case 3 -> ProductFilters.ELECTRONICS.and(ProductFilters.LOW_STOCK);
+            default -> throw new IllegalArgumentException("Bộ lọc không hợp lệ");
         };
         List<Product> matches = CollectionUtils.filter(repo.findAll(), condition);
         if (matches.isEmpty()) {
@@ -290,19 +404,13 @@ public class ConsoleMenu {
         return sc.nextLine();
     }
 
-    private int readInt(String prompt, int min, int max) {
+    private int readInt(String prompt) {
         while (true) {
-            System.out.print(prompt);
-            if (sc.hasNextInt()) {
-                int value = sc.nextInt();
-                sc.nextLine();
-                if (value >= min && value <= max) {
-                    return value;
-                }
-                System.out.println("Vui lòng nhập số từ " + min + " đến " + max);
-            } else {
-                String wrong = sc.nextLine();
-                System.out.println("'" + wrong + "' không phải số nguyên");
+            String input = readLine(prompt).strip();
+            try {
+                return Integer.parseInt(input);
+            } catch (NumberFormatException e) {
+                System.out.println("'" + input + "' không phải số nguyên");
             }
         }
     }

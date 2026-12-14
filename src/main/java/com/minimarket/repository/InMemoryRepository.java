@@ -1,6 +1,7 @@
 package com.minimarket.repository;
 
 import com.minimarket.model.Identifiable;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -8,7 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public class InMemoryRepository<T extends Identifiable> implements Repository<T> {
-    private final Map<String, T> store = new LinkedHashMap<>();
+    private Map<String, T> store = new LinkedHashMap<>();
 
     @Override
     public boolean add(T item) {
@@ -33,6 +34,17 @@ public class InMemoryRepository<T extends Identifiable> implements Repository<T>
     @Override
     public List<T> findAll() {
         return List.copyOf(store.values());
+    }
+
+    @Override
+    public void replaceAll(Collection<? extends T> items) {
+        Map<String, T> next = new LinkedHashMap<>();
+        for (T item : items) {
+            if (next.putIfAbsent(canonicalCode(item), item) != null) {
+                throw new IllegalArgumentException("Mã bị trùng: " + item.getCode());
+            }
+        }
+        store = next;
     }
 
     private static String key(String raw) {

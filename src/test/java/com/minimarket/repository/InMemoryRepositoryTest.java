@@ -118,6 +118,26 @@ class InMemoryRepositoryTest {
     }
 
     @Test
+    void replaceAllSwapsContentInGivenOrder() {
+        Repository<Product> repo = repoWithTwelve();
+
+        repo.replaceAll(twoFoods());
+
+        assertEquals(List.of("F01", "F02"), codes(repo.findAll()));
+        assertEquals("Sữa tươi", repo.findByCode("F01").orElseThrow().getName());
+    }
+
+    @Test
+    void replaceAllWithDuplicateKeepsOldContent() {
+        Repository<Product> repo = repoWithTwelve();
+        List<Product> duplicate = List.of(TestProducts.of("F01", "Sữa", 1, "1000"),
+                TestProducts.of(" f01 ", "Sữa chua", 1, "1000"));
+
+        assertThrows(IllegalArgumentException.class, () -> repo.replaceAll(duplicate));
+        assertEquals(TWELVE_CODES, codes(repo.findAll()));
+    }
+
+    @Test
     void addAllFoodsIntoProductRepositoryReturnsTwo() {
         Repository<Product> repo = new InMemoryRepository<>();
 

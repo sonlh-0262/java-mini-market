@@ -17,6 +17,8 @@ public interface Repository<T extends Identifiable> {
 
     List<T> findAll();
 
+    void replaceAll(Collection<? extends T> items);
+
     default int addAll(Collection<? extends T> items) {
         int added = 0;
         for (T item : items) {
