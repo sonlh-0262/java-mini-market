@@ -31,10 +31,10 @@ class TaxableTest {
     }
 
     @Test
-    void foodWithDecimalPriceRoundsVatHalfUp() {
-        Taxable food = TestProducts.of("F01", "Sữa tươi", 1, "12500.50");
+    void foodVatExactlyHalfRoundsUp() {
+        Taxable candy = TestProducts.of("F01", "Kẹo", 1, "10");
 
-        assertAmount("625", food.vatAmount());
+        assertAmount("1", candy.vatAmount());
     }
 
     @Test

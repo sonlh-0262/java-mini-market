@@ -16,6 +16,7 @@
 10. [Chế độ demo](#10-chế-độ-demo)
 11. [Kiểm thử](#11-kiểm-thử)
 12. [Quyết định thiết kế](#12-quyết-định-thiết-kế)
+13. [Hợp tác với AI](#13-hợp-tác-với-ai)
 
 ## 1. Yêu cầu
 
@@ -30,7 +31,12 @@ mvn -q compile exec:java    # chạy menu console (com.minimarket.Main)
 mvn test -Dtest=CsvFilesTest  # chạy một test class
 ```
 
-Khi chạy menu, kho được nạp sẵn fixture **M2-collections**:
+Khi khởi động, kho được nạp từ `data/autosave.csv` (file tự lưu của lần chạy trước), rồi mới bật tự lưu:
+
+- File chưa có (lần chạy đầu) → dùng fixture **M2-collections** bên dưới.
+- File có nhưng đọc lỗi → báo lỗi kèm số dòng và **dừng chương trình**, không bật tự lưu, để không ghi đè file đang hỏng. Sửa hoặc di chuyển file rồi chạy lại.
+
+Fixture **M2-collections**:
 
 | Mã | Số lượng | Đơn giá |
 |---|---|---|
@@ -48,20 +54,22 @@ Menu dùng vòng lặp `do-while` + `switch`, nằm trong `ConsoleMenu`.
 
 | Lựa chọn | Chức năng |
 |---|---|
-| 1 | Xem danh sách (đánh số `1.`, `2.`, …; hàng hết hạn có nhãn `[HẾT HẠN]`) |
+| 1 | Xem danh sách: lọc theo loại (Enter = tất cả), sắp xếp theo mã (mặc định) / tên / giá / tồn; hàng hết hạn có nhãn `[HẾT HẠN]` |
 | 2 | Thêm hàng (Food hỏi ngày sản xuất + hạn dùng, Crockery hỏi ngày nhập) |
 | 3 | Tìm theo mã (mã được chuẩn hóa trước khi tìm) |
 | 4 | Báo cáo tồn kho: tổng số lượng, tổng giá trị, số hàng sắp hết (0 < qty < 10), biểu đồ `*` (mỗi `*` = 5 đơn vị) |
-| 5 | Báo cáo VAT: VAT từng dòng và tổng VAT |
+| 5 | Báo cáo VAT: VAT từng dòng, VAT theo loại, tổng VAT |
 | 6 | Báo cáo mức bán |
 | 7 | Tìm theo tên (không phân biệt hoa thường) |
-| 8 | Báo cáo hạn dùng và số ngày lưu kho |
+| 8 | Báo cáo hạn dùng và số ngày lưu kho, kèm danh sách thực phẩm sắp hết hạn trong 7 ngày |
 | 9 | Lọc hàng: sắp hết, đã hết hạn, điện tử sắp hết |
 | 10 | Thống kê bằng Stream |
 | 11 | Cập nhật tồn kho (`+` để nhập, `-` để bán) |
 | 12 | Xuất CSV (Enter để dùng `data/products.csv`) |
 | 13 | Nhập CSV, thay thế toàn bộ kho |
 | 14 | Xuất 3 báo cáo song song vào `out/` |
+| 15 | Sửa hàng theo mã: tên, đơn giá, thuộc tính riêng (Enter = giữ giá trị cũ); không sửa được mã, số lượng sửa ở mục 11 |
+| 16 | Xóa hàng theo mã, hỏi xác nhận `(c/k)` trước khi xóa |
 | 0 | Thoát (lưu bản cuối vào `data/autosave.csv`) |
 
 Nhập sai không làm chương trình dừng:
@@ -70,6 +78,7 @@ Nhập sai không làm chương trình dừng:
 - Ngày không hợp lệ (`31/02/2026`) → in `Ngày không hợp lệ: 31/02/2026` và hỏi lại (`readDate`).
 - Lựa chọn ngoài danh sách → in `Lựa chọn không hợp lệ`.
 - Hết input → menu kết thúc bình thường.
+- Lỗi ngoài dự kiến (`RuntimeException`) → in `Lỗi không mong đợi, thao tác bị hủy` và quay lại menu. Đây chỉ là lớp phòng vệ cuối; dữ liệu sai vẫn phải bị chặn bằng validate.
 
 ## 4. Cấu trúc mã nguồn
 
@@ -102,6 +111,7 @@ data/products.csv  file CSV mẫu
 ### Tiền và VAT
 
 - Tiền luôn là `BigDecimal`; so sánh bằng `compareTo` (vì `equals` so cả scale: `37501.50` khác `37501.5`).
+- **Giả định AS-10 (chờ trainer xác nhận):** đơn giá ≤ `10000000000`, công suất ≤ `1000` kW, cả hai tối đa 2 chữ số thập phân (sau `stripTrailingZeros()`). Lý do: `new BigDecimal` nhận dạng số mũ như `1e999999999`; giá trị này qua được kiểm tra "> 0" nhưng làm `setScale` khi tính VAT ném `ArithmeticException`.
 - Thuế suất lấy qua đa hình `vatRate()` của interface `Taxable`: `Food` `0.05`, `Crockery` và `Electronics` `0.10`.
 - VAT làm tròn **từng dòng** bằng `setScale(0, HALF_UP)`; tổng VAT = tổng các dòng đã làm tròn.
 
@@ -124,13 +134,16 @@ data/products.csv  file CSV mẫu
 
 - Mọi kiểm tra chạy xong mới ghi. Ví dụ `ProductService.updateQuantity(code, delta)`: chuẩn hóa mã → tìm hàng → `Math.addExact` → kiểm tra không âm → cuối cùng mới `setQuantity`.
 - Thêm mã trùng (sau chuẩn hóa) bị từ chối, kho giữ nguyên.
+- Lượng nhập/xuất bằng 0 bị từ chối (BR-13).
+- Mọi hàng vào kho (thêm, sửa, nhập CSV) đều qua `ProductService.validate`. Cổng này kiểm cả luật CSV (không chứa `,` `"` xuống dòng) bằng `CsvFiles.toCsvLine`, nên hàng không lưu được ra file sẽ bị chặn ngay lúc nhập.
+- Sửa hàng tạo một object mới cùng mã (constructor validate toàn bộ giá trị mới) rồi mới thay trong kho; sửa và xóa chạy trong `inventoryLock`.
 
 ## 6. Collections, Generics, Lambda và Stream
 
 - **Lưu trữ**: kho dùng `LinkedHashMap<String, Product>` với khóa là mã canonical (tìm nhanh theo mã, không trùng, giữ thứ tự thêm). Các hàm `findAll()`, `findBy(...)` trả về một `List` mới. Ở M1, `ProductStore` dùng mảng có `count`, tự nhân đôi dung lượng bằng `Arrays.copyOf` và xóa bằng `System.arraycopy`.
 - **Generic repository**: `Repository<T extends Identifiable>` có `add`, `findByCode`, `update`, `deleteByCode`, `findAll`, `replaceAll`, cùng hai default method `addAll(Collection<? extends T>)` và `findBy(Predicate<? super T>)` (nguyên tắc PECS). `InMemoryRepository<T>` là bản cài đặt duy nhất.
-- **Lọc**: `CollectionUtils.filter(List<T>, Predicate<T>)`; các predicate có sẵn trong `ProductFilters`: `LOW_STOCK`, `ELECTRONICS`, `expired(today)`. Có thể ghép điều kiện, ví dụ `ELECTRONICS.and(LOW_STOCK)`.
-- **Sắp xếp**: `ProductComparators` (`BY_CODE`, `BY_PRICE`, `BY_PRICE_DESC`, `BY_QUANTITY`, `REPORT`, …) tạo bằng `Comparator.comparing` và method reference.
+- **Lọc**: `CollectionUtils.filter(List<T>, Predicate<T>)`; các predicate có sẵn trong `ProductFilters`: `LOW_STOCK`, `ELECTRONICS`, `expired(today)`, `ofType(type)`, `expiringWithinSevenDays(today)` (Food có `today ≤ expiryDate ≤ today + 7`, BR-26). Có thể ghép điều kiện, ví dụ `ELECTRONICS.and(LOW_STOCK)`.
+- **Sắp xếp**: `ProductComparators` (`BY_CODE`, `BY_NAME`, `BY_PRICE`, `BY_PRICE_DESC`, `BY_QUANTITY`, `REPORT`, …) tạo bằng `Comparator.comparing` và method reference.
 - **Thống kê** (`InventoryStats`), chỉ dùng Stream pipeline:
   - giá trị theo loại: `groupingBy(..., TreeMap::new, reducing(...))`
   - số hàng theo mức bán: `groupingBy(..., counting())`
@@ -245,7 +258,8 @@ Ngày test cố định là 2026-10-12. Tiền được so sánh bằng `compare
 | Service | `ProductRulesTest`, `ProductServiceTest`, `InventoryReportTest`, `InventoryStatsTest`, `StockReportTest`, `ProductFiltersTest`, `ProductComparatorsTest`, `CollectionUtilsTest` | Ca biên (hạn đúng hôm nay, đúng 10 ngày, qty 50 và 3), kết quả Stream đối chiếu với vòng lặp thường |
 | CSV | `CsvFilesTest` | Round-trip export → import, 11 file lỗi báo đúng số dòng, file cũ không bị hỏng khi ghi lỗi |
 | Đa luồng | `SnapshotWriterTest`, `AutoSaverTest`, `ReportExporterTest`, `StockCounterTest`, `StockSaleTest`, `StockLedgerTest`, `LockOrderDemoTest` | Snapshot nhất quán khi có luồng ghi song song; race condition tái hiện bằng `CyclicBarrier`, không dùng `sleep` |
-| Menu | `ConsoleMenuTest` | Giả lập input sai/đúng, kiểm tra dữ liệu lưu trong kho |
+| Menu | `ConsoleMenuTest` | Giả lập input sai/đúng, sửa/xóa hàng, giá trị cực trị; kiểm tra dữ liệu lưu trong kho |
+| Khởi động | `MainTest` | Chưa có file → fixture; có file → nạp đúng nội dung; file hỏng → từ chối, kho rỗng, file giữ nguyên |
 
 ## 12. Quyết định thiết kế
 
@@ -261,3 +275,11 @@ Ngày test cố định là 2026-10-12. Tiền được so sánh bằng `compare
 ### `MiniMarketException` là checked exception
 
 Spec gợi ý unchecked (AS-06), nhưng dự án chọn **checked** vì người dùng có thể xử lý được lỗi (nhập mã khác, sửa ngày), và trình biên dịch buộc mọi nơi gọi `ProductService` phải bắt hoặc khai báo. Model vẫn dùng `IllegalArgumentException` cho tham số constructor không hợp lệ; service bọc lại thành `InvalidProductException`.
+
+## 13. Hợp tác với AI
+
+| Mục tiêu | Gợi ý của AI | Quyết định | Lý do | Kiểm chứng |
+|---|---|---|---|---|
+| Sửa mất dữ liệu khi mở lại app (issue #7 ①) | Dùng `data/products.csv` làm file dữ liệu chính, đúng chữ FR-08; chuyển file mẫu lỗi sang file riêng | **Từ chối**, chọn `data/autosave.csv` | `products.csv` đang là file mẫu có dòng lỗi cho bài 8.5 và được git theo dõi; `autosave.csv` đã bị ignore, ít thay đổi hơn mà vẫn đạt hành vi "không mất dữ liệu" | `MainTest` 3 ca; chạy thật: thêm C02 → thoát → mở lại vẫn còn C02 |
+| Chặn dấu phẩy trong tên (issue #7 ②) | Gọi `CsvFiles.toCsvLine` trong `ProductService.validate` để luật CSV chỉ nằm một chỗ | **Chấp nhận** | Chặn được ở mọi lối vào (thêm, sửa, nhập CSV), không lặp code | `ProductServiceTest` 3 ca; tạm bỏ dòng này thì 3 test đỏ |
+| Chặn giá cực trị (issue #7 ⑤) | AI review phát hiện `0e-999999999` lọt qua vì `stripTrailingZeros()` của 0 không giữ scale | **Chấp nhận** | Lỗi thật, có thể gây `OutOfMemoryError` | Viết test trước (đỏ) → sửa → xanh; `ProductTest` từ 6.8 giây còn 0.2 giây |

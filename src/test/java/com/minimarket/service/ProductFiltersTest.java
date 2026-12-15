@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.minimarket.TestProducts;
 import com.minimarket.model.Product;
+import com.minimarket.model.ProductType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -62,5 +63,31 @@ class ProductFiltersTest {
                 ProductFilters.expired(LocalDate.of(2099, 1, 1)));
 
         assertEquals(List.of("F01", "F02"), codes(result));
+    }
+
+    @Test
+    void expiringWithinSevenDaysIncludesTodayAndDaySevenOnly() {
+        List<Product> items = List.of(
+            TestProducts.food("F01", "Hạn hôm nay", 1, BigDecimal.ONE, LocalDate.of(2026, 10, 12)),
+            TestProducts.food("F02", "Hạn ngày thứ 7", 1, BigDecimal.ONE, LocalDate.of(2026, 10, 19)),
+            TestProducts.food("F03", "Hạn ngày thứ 8", 1, BigDecimal.ONE, LocalDate.of(2026, 10, 20)),
+            TestProducts.food("F04", "Đã hết hạn", 1, BigDecimal.ONE, LocalDate.of(2026, 10, 11)),
+            TestProducts.crockery("C01", "Bát", 1, BigDecimal.ONE, LocalDate.of(2026, 10, 12)),
+            TestProducts.electronics("E01", "Quạt", 1, BigDecimal.ONE)
+        );
+
+        List<Product> result = CollectionUtils.filter(items, ProductFilters.expiringWithinSevenDays(TestProducts.TODAY));
+
+        assertEquals(List.of("F01", "F02"), codes(result));
+    }
+
+    @Test
+    void ofTypeKeepsOnlyThatType() {
+        List<Product> items = TestProducts.m2Collections();
+
+        assertEquals(List.of("F01", "F02"), codes(CollectionUtils.filter(items, ProductFilters.ofType(ProductType.FOOD))));
+        assertEquals(List.of("C01"), codes(CollectionUtils.filter(items, ProductFilters.ofType(ProductType.CROCKERY))));
+        assertEquals(List.of("E01", "E02"),
+                codes(CollectionUtils.filter(items, ProductFilters.ofType(ProductType.ELECTRONICS))));
     }
 }

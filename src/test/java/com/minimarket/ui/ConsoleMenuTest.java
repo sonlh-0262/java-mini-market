@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -46,7 +47,7 @@ class ConsoleMenuTest {
     void menuWorksOnGenericRepository() {
         Repository<Product> repo = new InMemoryRepository<>();
         repo.addAll(TestProducts.m2Collections());
-        String input = String.join("\n", "1", "abc", "7", "sữa", "9", "3", "10", "99",
+        String input = String.join("\n", "1", "", "", "abc", "7", "sữa", "9", "3", "10", "99",
                 "2", "F03", "Bánh quy", "20", "30000", "01/09/2026", "01/03/2027", "Kinh Đô",
                 "2", "e01", "Quạt", "1", "1000", "12", "0.5", "0") + "\n";
 
@@ -115,6 +116,45 @@ class ConsoleMenuTest {
         runMenu(repo, String.join("\n", "11", "E01", "-5", "11", "e01", "-1", "11", "F09", "1", "0") + "\n");
 
         assertEquals(1, repo.findByCode("E01").orElseThrow().getQuantity());
+    }
+
+    @Test
+    void menuEditsAndDeletesProducts() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        repo.addAll(TestProducts.m2Collections());
+        String input = String.join("\n",
+                "15", " f01 ", "Sữa chua", "35000", "", "", "",
+                "15", "C01", "Bát, đĩa", "", "", "",
+                "15", "F09",
+                "16", "F02", "k",
+                "16", "F02", "c",
+                "16", "F99",
+                "0") + "\n";
+
+        runMenu(repo, input);
+
+        Food milk = (Food) repo.findByCode("F01").orElseThrow();
+        assertEquals("Sữa chua", milk.getName());
+        assertEquals(0, new BigDecimal("35000").compareTo(milk.getUnitPrice()));
+        assertEquals(10, milk.getQuantity());
+        assertEquals(LocalDate.of(2026, 10, 20), milk.getExpiryDate());
+        assertEquals("Bộ chén sứ", repo.findByCode("C01").orElseThrow().getName());
+        assertEquals(List.of("F01", "C01", "E01", "E02"), repo.findAll().stream().map(Product::getCode).toList());
+    }
+
+    @Test
+    void menuRejectsValuesThatBreakReportsOrCsvAndKeepsRunning() {
+        Repository<Product> repo = new InMemoryRepository<>();
+        repo.addAll(TestProducts.m2Collections());
+        String input = String.join("\n",
+                "2", "C02", "Bát, đĩa", "1", "25000", "Minh Long", "01/10/2026",
+                "2", "E03", "Quạt", "1", "1e999999999", "12", "0.5",
+                "5", "11", "F01", "0", "1", "2", "3", "8", "0") + "\n";
+
+        runMenu(repo, input);
+
+        assertEquals(List.of("F01", "F02", "C01", "E01", "E02"), repo.findAll().stream().map(Product::getCode).toList());
+        assertEquals(10, repo.findByCode("F01").orElseThrow().getQuantity());
     }
 
     private static void runMenu(Repository<Product> repo, String input) {

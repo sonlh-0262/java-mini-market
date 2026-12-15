@@ -4,9 +4,11 @@ import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
 import com.minimarket.model.Product;
+import com.minimarket.model.ProductType;
 import com.minimarket.model.Taxable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,16 +29,19 @@ public final class InventoryReport {
         return total;
     }
 
-    public static BigDecimal totalVat(List<Product> items, BigDecimal rate) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (Product item : items) {
-            total = total.add(item.vatAmount(rate));
-        }
-        return total;
-    }
-
     public static BigDecimal totalVat(List<Product> items) {
         return Taxable.totalVat(items);
+    }
+
+    public static Map<ProductType, BigDecimal> vatByType(List<Product> items) {
+        Map<ProductType, BigDecimal> vat = new EnumMap<>(ProductType.class);
+        for (ProductType type : ProductType.values()) {
+            vat.put(type, BigDecimal.ZERO);
+        }
+        for (Product item : items) {
+            vat.merge(item.getType(), item.vatAmount(), BigDecimal::add);
+        }
+        return vat;
     }
 
     public static String[] vatLines(List<Product> items) {

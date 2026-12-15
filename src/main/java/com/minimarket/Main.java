@@ -23,6 +23,7 @@ import com.minimarket.task.AutoSaver;
 import com.minimarket.task.SnapshotWriter;
 import com.minimarket.ui.ConsoleMenu;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -62,8 +63,15 @@ public class Main {
     }
 
     private static void runMenu() {
-        Repository<Product> repo = seededRepository();
+        Repository<Product> repo = new InMemoryRepository<>();
         ProductService service = new ProductService(repo);
+        try {
+            loadInventory(service, AUTOSAVE_FILE, new StockReport(Clock.systemUTC()).today());
+        } catch (MiniMarketException e) {
+            System.out.println("Không nạp được " + AUTOSAVE_FILE + ": " + e.getMessage());
+            System.out.println("Chương trình dừng và không ghi đè file. Hãy sửa hoặc di chuyển file rồi chạy lại.");
+            return;
+        }
         AutoSaver autoSaver = new AutoSaver(new SnapshotWriter(service), AUTOSAVE_FILE, AUTOSAVE_INTERVAL,
                 System.out::println);
         autoSaver.start();
@@ -89,10 +97,9 @@ public class Main {
         }
     }
 
-    private static Repository<Product> seededRepository() {
-        Repository<Product> repo = new InMemoryRepository<>();
-        repo.addAll(m2Collections());
-        return repo;
+    static void loadInventory(ProductService service, Path file, LocalDate today) throws MiniMarketException {
+        List<Product> items = Files.exists(file) ? CsvFiles.importProducts(file, today) : m2Collections();
+        service.replaceAllValidated(items, today);
     }
 
     private static void runStoreDemo() {

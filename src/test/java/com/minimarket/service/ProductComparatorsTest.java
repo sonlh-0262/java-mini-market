@@ -67,4 +67,18 @@ class ProductComparatorsTest {
     void treeSetByPriceThenCodeKeepsAllProducts() {
         assertEquals(6, treeSetSize(ProductComparators.BY_PRICE_THEN_CODE));
     }
+
+    @Test
+    void byNameIgnoresCase() {
+        List<Product> products = new ArrayList<>(List.of(
+            TestProducts.of("F01", "sữa tươi", 1, "1000"),
+            TestProducts.of("F02", "Bánh mì", 1, "1000"),
+            TestProducts.of("C01", "Đĩa sứ", 1, "1000"),
+            TestProducts.of("E01", "Quạt", 1, "1000")
+        ));
+
+        products.sort(ProductComparators.BY_NAME);
+
+        assertEquals(List.of("F02", "E01", "F01", "C01"), products.stream().map(Product::getCode).toList());
+    }
 }

@@ -1,7 +1,6 @@
 package com.minimarket.model;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Locale;
 
@@ -10,6 +9,8 @@ public abstract sealed class Product implements Taxable, SaleEvaluable, Identifi
     public static final String HARD_TO_SELL = "khó bán";
     public static final String SLOW_SELLING = "bán chậm";
     public static final String NORMAL = "bình thường";
+    public static final BigDecimal MAX_PRICE = new BigDecimal("10000000000");
+    public static final int MAX_DECIMALS = 2;
 
     private static int createdCount;
 
@@ -93,10 +94,6 @@ public abstract sealed class Product implements Taxable, SaleEvaluable, Identifi
         return inventoryValue();
     }
 
-    public final BigDecimal vatAmount(BigDecimal rate) {
-        return inventoryValue().multiply(rate).setScale(0, RoundingMode.HALF_UP);
-    }
-
     public final String reportLine(LocalDate today) {
         return String.format(Locale.ROOT, "%-4s %-22s %5d %,12.0f  %-12s %s",
                 code, name, quantity, vatAmount(), evaluateSale(today), extraInfo()).stripTrailing();
@@ -160,9 +157,23 @@ public abstract sealed class Product implements Taxable, SaleEvaluable, Identifi
     }
 
     private static BigDecimal requirePrice(BigDecimal price) {
-        if (price == null || price.signum() <= 0) {
-            throw new IllegalArgumentException("Đơn giá phải > 0: " + (price == null ? null : price.toPlainString()));
+        if (price == null) {
+            throw new IllegalArgumentException("Đơn giá phải > 0: null");
+        }
+        requireBounded(price, MAX_PRICE, "Đơn giá");
+        if (price.signum() <= 0) {
+            throw new IllegalArgumentException("Đơn giá phải > 0: " + price.toPlainString());
         }
         return price;
+    }
+
+    protected static void requireBounded(BigDecimal value, BigDecimal max, String field) {
+        if (value.abs().compareTo(max) > 0) {
+            throw new IllegalArgumentException(field + " không được vượt quá " + max.toPlainString());
+        }
+        int scale = value.signum() == 0 ? value.scale() : value.stripTrailingZeros().scale();
+        if (scale > MAX_DECIMALS) {
+            throw new IllegalArgumentException(field + " chỉ được có tối đa " + MAX_DECIMALS + " chữ số thập phân");
+        }
     }
 }
