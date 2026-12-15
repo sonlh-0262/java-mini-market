@@ -257,7 +257,7 @@ class ProductTest {
     void vatAmountRoundsHalfUpPerLine() {
         assertAmount("1875", TestProducts.of("F02", "Rice bag", 3, "12500.50").vatAmount());
         assertAmount("1", TestProducts.of("F03", "Candy", 1, "10").vatAmount());
-        assertAmount("32000", milk().vatAmount(new BigDecimal("0.05")));
+        assertAmount("32000", milk().vatAmount());
     }
 
     @Test
@@ -312,6 +312,42 @@ class ProductTest {
 
     private static Product foodWith(String code) {
         return foodWith(code, "Fresh milk", 1, "32000");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e999999999", "1e-999999999", "-1e999999999", "0e-999999999", "-0e-999999999",
+            "10000000000.01", "0.001", "1.005"})
+    void priceOutOfRangeOrWithMoreThanTwoDecimalsIsRejected(String price) {
+        Product milk = foodWith("F01", "Milk", 1, "32000");
+
+        assertThrows(IllegalArgumentException.class, () -> foodWith("F02", "Bread", 1, price));
+        assertThrows(IllegalArgumentException.class, () -> milk.setUnitPrice(new BigDecimal(price)));
+        assertThrows(IllegalArgumentException.class, () -> milk.restock(1, new BigDecimal(price)));
+        assertAmount("32000", milk.getUnitPrice());
+        assertEquals(1, milk.getQuantity());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10000000000", "0.01", "12500.50", "1E+3", "32000.000"})
+    void priceWithinRangeIsAccepted(String price) {
+        assertAmount(price, foodWith("F02", "Bread", 1, price).getUnitPrice());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e999999999", "1e-999999999", "0e-999999999", "1000.01", "0.001"})
+    void powerOutOfRangeOrWithMoreThanTwoDecimalsIsRejected(String power) {
+        BigDecimal price = new BigDecimal("1290000");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new Electronics("E01", "Nồi", 1, price, 12, new BigDecimal(power)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "0.05", "0.7", "1000"})
+    void powerWithinRangeIsAccepted(String power) {
+        Electronics kettle = new Electronics("E01", "Nồi", 1, new BigDecimal("1290000"), 12, new BigDecimal(power));
+
+        assertAmount(power, kettle.getPowerKw());
     }
 
     private static Product foodWith(String code, String name, int quantity, String unitPrice) {

@@ -10,6 +10,8 @@ import com.minimarket.model.Crockery;
 import com.minimarket.model.Electronics;
 import com.minimarket.model.Food;
 import com.minimarket.model.Product;
+import com.minimarket.model.ProductType;
+import com.minimarket.model.Taxable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.math.RoundingMode;
@@ -201,7 +203,31 @@ class InventoryReportTest {
                 .multiply(FOOD_VAT)
                 .setScale(0, RoundingMode.HALF_UP);
 
-        assertAmount("2", InventoryReport.totalVat(items, FOOD_VAT));
+        assertAmount("2", Taxable.totalVat(items));
         assertAmount("1", roundedTotal);
+    }
+
+    @Test
+    void vatByTypeOfM2Collections() {
+        Map<ProductType, BigDecimal> vat = InventoryReport.vatByType(TestProducts.m2Collections());
+
+        assertEquals(List.of(ProductType.FOOD, ProductType.CROCKERY, ProductType.ELECTRONICS), List.copyOf(vat.keySet()));
+        assertAmount("18750", vat.get(ProductType.FOOD));
+        assertAmount("720000", vat.get(ProductType.CROCKERY));
+        assertAmount("660000", vat.get(ProductType.ELECTRONICS));
+    }
+
+    @Test
+    void vatByTypeSumsRoundedLinesAndKeepsEmptyTypes() {
+        List<Product> items = List.of(
+            TestProducts.of("F03", "Candy", 1, "10"),
+            TestProducts.of("F04", "Gum", 1, "10")
+        );
+
+        Map<ProductType, BigDecimal> vat = InventoryReport.vatByType(items);
+
+        assertAmount("2", vat.get(ProductType.FOOD));
+        assertAmount("0", vat.get(ProductType.CROCKERY));
+        assertAmount("0", vat.get(ProductType.ELECTRONICS));
     }
 }

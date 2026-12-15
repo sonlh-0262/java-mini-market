@@ -167,6 +167,14 @@ class CsvFilesTest {
     }
 
     @Test
+    void hugePriceOrPowerInCsvIsRejected() {
+        assertThrows(CsvFormatException.class,
+                () -> CsvFiles.parseProductLine(FOOD_ROW.replace(",32000,", ",1e999999999,"), TestProducts.TODAY));
+        assertThrows(CsvFormatException.class,
+                () -> CsvFiles.parseProductLine(ELECTRONICS_ROW.replace(",0.7,", ",1e999999999,"), TestProducts.TODAY));
+    }
+
+    @Test
     void missingFileIsReportedAsDataStorageError() {
         DataStorageException e = assertThrows(DataStorageException.class,
                 () -> CsvFiles.importProducts(dir.resolve("missing.csv"), TestProducts.TODAY));

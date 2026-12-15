@@ -49,7 +49,26 @@ public class ProductService {
         }
     }
 
+    public void update(Product product, LocalDate today) throws MiniMarketException {
+        validate(product, today);
+        synchronized (inventoryLock) {
+            if (!repo.update(product)) {
+                throw new ProductNotFoundException(product.getCode());
+            }
+        }
+    }
+
+    public void delete(String code) throws MiniMarketException {
+        synchronized (inventoryLock) {
+            Product product = findByCode(code);
+            repo.deleteByCode(product.getCode());
+        }
+    }
+
     public Product updateQuantity(String code, int delta) throws MiniMarketException {
+        if (delta == 0) {
+            throw new InvalidProductException("Số lượng nhập/xuất phải khác 0");
+        }
         synchronized (inventoryLock) {
             Product product = findByCode(code);
             int next;
@@ -98,6 +117,11 @@ public class ProductService {
                 crockery.validateImportDate(today);
             }
         } catch (IllegalArgumentException e) {
+            throw new InvalidProductException(e.getMessage(), e);
+        }
+        try {
+            CsvFiles.toCsvLine(product);
+        } catch (CsvFormatException e) {
             throw new InvalidProductException(e.getMessage(), e);
         }
     }

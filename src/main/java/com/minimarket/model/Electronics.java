@@ -5,6 +5,7 @@ import java.time.LocalDate;
 
 public final class Electronics extends Product {
     private static final BigDecimal VAT_RATE = new BigDecimal("0.10");
+    public static final BigDecimal MAX_POWER_KW = new BigDecimal("1000");
 
     private final int warrantyMonths;
     private final BigDecimal powerKw;
@@ -18,6 +19,7 @@ public final class Electronics extends Product {
         if (powerKw == null || powerKw.signum() < 0) {
             throw new IllegalArgumentException("Công suất phải >= 0");
         }
+        requireBounded(powerKw, MAX_POWER_KW, "Công suất (kW)");
         this.warrantyMonths = warrantyMonths;
         this.powerKw = powerKw;
     }

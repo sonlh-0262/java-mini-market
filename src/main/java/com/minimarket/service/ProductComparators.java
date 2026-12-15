@@ -2,9 +2,12 @@ package com.minimarket.service;
 
 import com.minimarket.model.Product;
 import java.util.Comparator;
+import java.util.Locale;
 
 public final class ProductComparators {
     public static final Comparator<Product> BY_CODE = Comparator.comparing(Product::getCode);
+
+    public static final Comparator<Product> BY_NAME = Comparator.comparing(p -> p.getName().toLowerCase(Locale.ROOT));
 
     public static final Comparator<Product> BY_PRICE = Comparator.comparing(Product::getUnitPrice);
 

@@ -16,6 +16,7 @@ import com.minimarket.repository.Repository;
 import com.minimarket.service.CollectionUtils;
 import com.minimarket.service.InventoryReport;
 import com.minimarket.service.InventoryStats;
+import com.minimarket.service.ProductComparators;
 import com.minimarket.service.ProductFilters;
 import com.minimarket.service.ProductService;
 import com.minimarket.service.StockReport;
@@ -27,12 +28,16 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Scanner;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public class ConsoleMenu {
@@ -73,6 +78,8 @@ public class ConsoleMenu {
             } catch (NoSuchElementException e) {
                 System.out.println("Tạm biệt!");
                 return;
+            } catch (RuntimeException e) {
+                System.out.println("Lỗi không mong đợi, thao tác bị hủy: " + e);
             }
         } while (choice != 0);
     }
@@ -95,13 +102,15 @@ public class ConsoleMenu {
                 12. Xuất CSV
                 13. Nhập CSV (thay thế toàn bộ kho)
                 14. Xuất 3 báo cáo song song
+                15. Sửa hàng
+                16. Xóa hàng
                 0. Thoát""");
     }
 
     private void handle(int choice) {
         switch (choice) {
             case 1:
-                printAll();
+                listProducts();
                 break;
             case 2:
                 addProduct();
@@ -142,6 +151,12 @@ public class ConsoleMenu {
             case 14:
                 exportReports();
                 break;
+            case 15:
+                editProduct();
+                break;
+            case 16:
+                deleteProduct();
+                break;
             case 0:
                 System.out.println("Tạm biệt!");
                 break;
@@ -151,14 +166,99 @@ public class ConsoleMenu {
     }
 
     public void printAll() {
-        List<Product> items = repo.findAll();
-        if (items.isEmpty()) {
-            System.out.println("Kho chưa có hàng");
+        printProducts(repo.findAll(), ProductComparators.BY_CODE);
+    }
+
+    private void listProducts() {
+        String typeChoice = readLine("Lọc theo loại (Enter = tất cả, 1 FOOD, 2 CROCKERY, 3 ELECTRONICS): ").strip();
+        Predicate<Product> type = switch (typeChoice) {
+            case "" -> p -> true;
+            case "1" -> ProductFilters.ofType(ProductType.FOOD);
+            case "2" -> ProductFilters.ofType(ProductType.CROCKERY);
+            case "3" -> ProductFilters.ofType(ProductType.ELECTRONICS);
+            default -> throw new IllegalArgumentException("Loại không hợp lệ");
+        };
+        Comparator<Product> order = switch (readLine("Sắp xếp (Enter = mã, 1 mã, 2 tên, 3 giá, 4 tồn): ").strip()) {
+            case "", "1" -> ProductComparators.BY_CODE;
+            case "2" -> ProductComparators.BY_NAME;
+            case "3" -> ProductComparators.BY_PRICE;
+            case "4" -> ProductComparators.BY_QUANTITY;
+            default -> throw new IllegalArgumentException("Cách sắp xếp không hợp lệ");
+        };
+        printProducts(CollectionUtils.filter(repo.findAll(), type), order);
+    }
+
+    private void printProducts(List<Product> found, Comparator<Product> order) {
+        if (found.isEmpty()) {
+            System.out.println("Không có hàng");
             return;
         }
+        List<Product> items = new ArrayList<>(found);
+        items.sort(order.thenComparing(ProductComparators.BY_CODE));
         LocalDate today = today();
         for (int i = 0; i < items.size(); i++) {
-            System.out.println((i + 1) + ". " + describe(items.get(i), today));
+            System.out.println((i + 1) + ". " + items.get(i).getType() + " | " + describe(items.get(i), today));
+        }
+    }
+
+    private void editProduct() {
+        String code = ProductCodes.normalize(readLine("Mã cần sửa: "));
+        Optional<Product> found = repo.findByCode(code);
+        if (found.isEmpty()) {
+            System.out.println("Không tìm thấy hàng " + code);
+            return;
+        }
+        Product current = found.get();
+        System.out.println(describe(current, today()));
+        System.out.println("Enter để giữ giá trị cũ. Số lượng sửa ở mục 11.");
+        try {
+            productService.update(edited(current), today());
+            System.out.println("Đã sửa " + code);
+        } catch (MiniMarketException e) {
+            System.out.println("Dữ liệu không hợp lệ: " + e.getMessage());
+        }
+    }
+
+    private Product edited(Product current) throws InvalidProductException {
+        String name = readOrKeep("Tên hàng", current.getName(), current.getName(), s -> s);
+        BigDecimal price = readOrKeep("Đơn giá", current.getUnitPrice().toPlainString(), current.getUnitPrice(),
+                BigDecimal::new);
+        try {
+            return switch (current) {
+                case Food f -> new Food(f.getCode(), name, f.getQuantity(), price,
+                        readDateOrKeep("Ngày sản xuất", f.getManufactureDate()),
+                        readDateOrKeep("Hạn dùng", f.getExpiryDate()),
+                        readOrKeep("Nhà cung cấp", f.getSupplier(), f.getSupplier(), s -> s));
+                case Crockery c -> new Crockery(c.getCode(), name, c.getQuantity(), price,
+                        readOrKeep("Nhà sản xuất", c.getManufacturer(), c.getManufacturer(), s -> s),
+                        readDateOrKeep("Ngày nhập kho", c.getImportDate()));
+                case Electronics e -> new Electronics(e.getCode(), name, e.getQuantity(), price,
+                        readOrKeep("Bảo hành (tháng)", String.valueOf(e.getWarrantyMonths()), e.getWarrantyMonths(),
+                                Integer::valueOf),
+                        readOrKeep("Công suất (kW)", e.getPowerKw().toPlainString(), e.getPowerKw(), BigDecimal::new));
+            };
+        } catch (IllegalArgumentException e) {
+            throw new InvalidProductException(e.getMessage(), e);
+        }
+    }
+
+    private void deleteProduct() {
+        String code = ProductCodes.normalize(readLine("Mã cần xóa: "));
+        Optional<Product> found = repo.findByCode(code);
+        if (found.isEmpty()) {
+            System.out.println("Không tìm thấy hàng " + code);
+            return;
+        }
+        System.out.println(describe(found.get(), today()));
+        if (!readLine("Xóa hàng " + code + "? (c/k): ").strip().equalsIgnoreCase("c")) {
+            System.out.println("Đã hủy, kho giữ nguyên");
+            return;
+        }
+        try {
+            productService.delete(code);
+            System.out.println("Đã xóa " + code);
+        } catch (MiniMarketException e) {
+            System.out.println("Lỗi: " + e.getMessage());
         }
     }
 
@@ -349,9 +449,13 @@ public class ConsoleMenu {
     }
 
     private void printVatReport() {
-        for (String line : InventoryReport.vatLines(repo.findAll())) {
+        List<Product> items = repo.findAll();
+        for (String line : InventoryReport.vatLines(items)) {
             System.out.println(line);
         }
+        System.out.println("VAT theo loại:");
+        InventoryReport.vatByType(items)
+                .forEach((type, vat) -> System.out.println("- " + type + ": " + vat.toPlainString()));
     }
 
     private void printSalesRatings() {
@@ -389,10 +493,18 @@ public class ConsoleMenu {
     }
 
     private void printStockReport() {
+        List<Product> items = repo.findAll();
         System.out.println(stockReport.title());
-        for (String line : stockReport.lines(repo.findAll())) {
+        for (String line : stockReport.lines(items)) {
             System.out.println(line);
         }
+        System.out.println("Sắp hết hạn trong " + ProductFilters.EXPIRING_DAYS + " ngày:");
+        List<Product> expiring = CollectionUtils.filter(items, ProductFilters.expiringWithinSevenDays(today()));
+        if (expiring.isEmpty()) {
+            System.out.println("Không có hàng");
+            return;
+        }
+        System.out.print(productTable(expiring));
     }
 
     private LocalDate today() {
@@ -424,6 +536,25 @@ public class ConsoleMenu {
                 System.out.println("'" + input + "' không phải số hợp lệ");
             }
         }
+    }
+
+    private <T> T readOrKeep(String label, String shown, T current, Function<String, T> parser) {
+        while (true) {
+            String input = readLine(label + " [" + shown + "]: ").strip();
+            if (input.isEmpty()) {
+                return current;
+            }
+            try {
+                return parser.apply(input);
+            } catch (NumberFormatException | DateTimeParseException e) {
+                System.out.println("Giá trị không hợp lệ: " + input);
+            }
+        }
+    }
+
+    private LocalDate readDateOrKeep(String label, LocalDate current) {
+        return readOrKeep(label + " (dd/MM/yyyy)", current.format(CONSOLE_DATE), current,
+                s -> LocalDate.parse(s, CONSOLE_DATE));
     }
 
     private LocalDate readDate(String prompt) {

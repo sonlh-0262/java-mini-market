@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.minimarket.TestProducts;
+import com.minimarket.exception.CsvFormatException;
 import com.minimarket.exception.DuplicateCodeException;
 import com.minimarket.exception.InvalidProductException;
 import com.minimarket.exception.MiniMarketException;
 import com.minimarket.exception.ProductNotFoundException;
+import com.minimarket.model.Crockery;
+import com.minimarket.model.Food;
 import com.minimarket.model.Product;
 import com.minimarket.repository.InMemoryRepository;
 import com.minimarket.repository.Repository;
@@ -133,5 +136,85 @@ class ProductServiceTest {
 
         assertEquals(List.of("F01", "F02", "C01", "E01", "E02", "F03"),
                 repo.findAll().stream().map(Product::getCode).toList());
+    }
+
+    @Test
+    void fieldsThatBreakCsvAreRejectedWhenAdding() {
+        BigDecimal price = new BigDecimal("25000");
+        List<Product> invalid = List.of(
+            TestProducts.of("C02", "Bát, đĩa", 1, "25000"),
+            TestProducts.of("E03", "Tivi 55\"", 1, "25000"),
+            new Food("F03", "Bánh quy", 1, price, TestProducts.TODAY, TestProducts.TODAY, "Kinh Đô, Hà Nội"),
+            new Crockery("C03", "Bát", 1, price, "Minh, Long", TestProducts.TODAY)
+        );
+
+        for (Product product : invalid) {
+            InvalidProductException e = assertThrows(InvalidProductException.class,
+                    () -> service.add(product, TestProducts.TODAY));
+            assertInstanceOf(CsvFormatException.class, e.getCause());
+        }
+        assertEquals(5, repo.findAll().size());
+    }
+
+    @Test
+    void snapshotWithFieldThatBreaksCsvIsRejectedAndStoreKept() {
+        List<Product> snapshot = List.of(TestProducts.of("C02", "Bát, đĩa", 1, "25000"));
+
+        assertThrows(InvalidProductException.class, () -> service.replaceAllValidated(snapshot, TestProducts.TODAY));
+
+        assertEquals(5, repo.findAll().size());
+    }
+
+    @Test
+    void zeroQuantityChangeIsRejected() {
+        assertThrows(InvalidProductException.class, () -> service.updateQuantity("F01", 0));
+
+        assertEquals(10, repo.findByCode("F01").orElseThrow().getQuantity());
+    }
+
+    @Test
+    void updateReplacesProductWithSameCode() throws MiniMarketException {
+        Product edited = new Food("f01", "Sữa chua", 10, new BigDecimal("35000"),
+                LocalDate.of(2026, 9, 20), LocalDate.of(2026, 11, 1), "TH");
+
+        service.update(edited, TestProducts.TODAY);
+
+        Food stored = (Food) repo.findByCode("F01").orElseThrow();
+        assertEquals("Sữa chua", stored.getName());
+        assertEquals(0, new BigDecimal("35000").compareTo(stored.getUnitPrice()));
+        assertEquals("TH", stored.getSupplier());
+        assertEquals(List.of("F01", "F02", "C01", "E01", "E02"),
+                repo.findAll().stream().map(Product::getCode).toList());
+    }
+
+    @Test
+    void rejectedUpdateKeepsOldProduct() {
+        Product unknown = TestProducts.of("F09", "Không có", 1, "1000");
+        Product badName = TestProducts.of("C01", "Bát, đĩa", 60, "120000");
+        Product futureImport = TestProducts.crockery("C01", "Bộ chén", 60, new BigDecimal("120000"),
+                TestProducts.TODAY.plusDays(1));
+
+        assertThrows(ProductNotFoundException.class, () -> service.update(unknown, TestProducts.TODAY));
+        assertThrows(InvalidProductException.class, () -> service.update(badName, TestProducts.TODAY));
+        assertThrows(InvalidProductException.class, () -> service.update(futureImport, TestProducts.TODAY));
+
+        assertEquals("Bộ chén sứ", repo.findByCode("C01").orElseThrow().getName());
+        assertEquals(5, repo.findAll().size());
+    }
+
+    @Test
+    void deleteRemovesProductByCanonicalCode() throws MiniMarketException {
+        service.delete(" f02 ");
+
+        assertEquals(List.of("F01", "C01", "E01", "E02"),
+                repo.findAll().stream().map(Product::getCode).toList());
+    }
+
+    @Test
+    void rejectedDeleteKeepsStore() {
+        assertThrows(ProductNotFoundException.class, () -> service.delete("F09"));
+        assertThrows(InvalidProductException.class, () -> service.delete("X1"));
+
+        assertEquals(5, repo.findAll().size());
     }
 }
